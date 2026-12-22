@@ -25,8 +25,7 @@ docs/proof-run.log and checks every recorded hash on Stellar testnet RPC.
 
 Real: contract cover engine, vault shares, exit queue, merchant
 application with delay and disputes, proved on testnet with a labelled
-demo token, not Circle USDC. Simulated and labelled: web demo state
-until contract wiring lands. Missing or roadmap: real passkey checkout,
+demo token, not Circle USDC. Simulated: placeholder figures on some web screens until full wiring lands. Missing or roadmap: real passkey checkout,
 real CCTP payment in and send out, Circle USDC proof run, indexer,
 keeper, evidence storage.
 
@@ -49,8 +48,8 @@ Real now:
 - CCTP spike in spikes/cctp/ with tested amount conversion, address checks, hook data builder and a send state machine that can never burn twice.
 - Official Circle and Stellar facts verified in docs/cctp-passkey-notes.md.
 
-Simulated and labelled on screen:
-- Web demo balances, payments, disputes, rulings, shares and send out steps until contract wiring lands.
+Simulated:
+- Placeholder balances, payments, disputes, rulings, shares and send out steps on some screens until full contract wiring lands. Contract reads listed above are live.
 
 Missing or later:
 - Passkey smart account checkout with relayer, real CCTP transfers, indexer, keeper service, evidence storage, notifications, account recovery.
