@@ -1,24 +1,427 @@
-import { useEffect, useState } from 'react';
-import { start } from './screens';
-import Dashboard from './buyer/Dashboard';
-import Checkout from './buyer/Checkout';
-import { Detail, Dispute } from './buyer/Purchase';
-import { go } from './buyer/ui';
-declare global { interface Window { role: string } }
-const buyer: Record<string, () => JSX.Element> = { purchases: Dashboard, purchase: Detail, dispute: Dispute, checkout: Checkout };
+import { useCallback, useEffect, useRef, useState } from 'react';
+import * as S from '@stellar/stellar-sdk';
+import { ACCOUNTS, CONTRACT_ID, TERMS, TOKEN_ID, VAULT_ID, arg, balances, explorerContract, explorerTx, fmt, importSecret, operator, provision, read, scanOrders, scanPayments, sha32, short, statusName, toUnits, userKeypair, write } from './api/chain';
+
+const go = (h: string) => { location.hash = h; };
+const nowS = () => Math.floor(Date.now() / 1000);
+function left(until: number, now: number) {
+  const s = until - now; if (s <= 0) return 'deadline passed';
+  const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60, sec = s % 60;
+  return d ? `${d}d ${h}h left` : h ? `${h}h ${m}m left` : m ? `${m}m ${sec}s left` : `${sec}s left`;
+}
+const Card = ({ title, w = '', children }: any) => <section className={`card ${w}`}><h3>{title}</h3>{children}</section>;
+const Line = ({ a, b }: any) => <div className="line"><span className="mute">{a}</span><b>{b}</b></div>;
+
 export default function App() {
-  const [route, setRoute] = useState('');
+  const [route, setRoute] = useState(location.hash.slice(1) || 'home');
+  const [kp, setKp] = useState<S.Keypair>(() => userKeypair());
+  const [bal, setBal] = useState<{ xlm: string; usd: string } | null>(null);
+  const [busy, setBusy] = useState('');
+  const [toast, setToast] = useState('');
+  const [lastTx, setLastTx] = useState('');
+  const [tick, setTick] = useState(0);
+  const [now, setNow] = useState(nowS());
+  const provisioned = useRef(false);
+  const pub = kp.publicKey();
+
   useEffect(() => {
-    start(); const sync = () => setRoute(location.hash.slice(1));
-    addEventListener('hashchange', sync); sync(); return () => removeEventListener('hashchange', sync);
+    const sync = () => { setRoute(location.hash.slice(1) || 'home'); scrollTo(0, 0); };
+    addEventListener('hashchange', sync);
+    const t = setInterval(() => setNow(nowS()), 1000);
+    return () => { removeEventListener('hashchange', sync); clearInterval(t); };
   }, []);
-  const Screen = buyer[route] && (route === 'checkout' || window.role === 'Buyer') ? buyer[route] : null;
-  return (<>
-    <div className="app" id="app" hidden={!!Screen} />
-    {Screen && <div className="app enter" key={route}>
-      <nav><button className="logo" onClick={() => go('home')}><span className="mark"><i /><i /><i /><i /></span>Rivelle</button>
-        {[['purchases','Dashboard'],['account','Account']].map(([h, l]) => <button key={h} className={`tab${h === route ? ' on' : ''}`} onClick={() => go(h)}>{l}</button>)}</nav>
-      <main><Screen /></main></div>}
-    <div id="toast" role="status" /><div id="modal" role="dialog" aria-modal="true" hidden />
-  </>);
+  useEffect(() => { // scroll reveal
+    const els = document.querySelectorAll('.sec,.cta,footer,.tile,.role');
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) { els.forEach(e => e.classList.add('in')); return; }
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .1 });
+    els.forEach((e, i) => { e.classList.add('rv'); (e as HTMLElement).style.setProperty('--d', (i % 4) * .09 + 's'); io.observe(e); });
+    return () => io.disconnect();
+  }, [route, tick]);
+  const refreshBal = useCallback(async () => setBal(await balances(pub)), [pub]);
+  useEffect(() => { refreshBal().catch(() => {}); }, [refreshBal, tick]);
+  useEffect(() => {
+    if (provisioned.current) return; provisioned.current = true;
+    (async () => {
+      const b = await balances(pub);
+      if (Number(b.xlm) < 5 || Number(b.usd) < 100) {
+        setBusy('Setting up your testnet account…');
+        try { setBal(await provision(kp, setBusy)); setToast('Account funded with testnet TESTUSD'); }
+        catch (e: any) { setToast('Setup needs a retry: ' + e.message); }
+        setBusy(''); setTick(t => t + 1);
+      }
+    })();
+  }, [kp, pub]);
+
+  async function act(label: string, fn: () => Promise<{ hash: string; ret: unknown } | void>) {
+    setBusy(label);
+    try {
+      const r = await fn();
+      if (r?.hash) setLastTx(r.hash);
+      setToast(label.replace(/…$/, '') + ' done');
+      setTick(t => t + 1); await refreshBal();
+      return r;
+    } catch (e: any) {
+      const m = String(e?.message || e);
+      setToast(m.includes('Error(Contract') ? 'Contract refused: ' + (m.match(/Error\(Contract, #(\d+)\)/)?.[0] || m.slice(0, 120)) : m.slice(0, 160));
+    } finally { setBusy(''); }
+  }
+  const ctx = { kp, pub, bal, busy, act, now, tick, setKp, refreshBal };
+  const [page, param] = route.split('/');
+  const pages: Record<string, any> = {
+    home: <Home {...ctx} />, checkout: <Checkout {...ctx} orderId={param} />, purchases: <Purchases {...ctx} />,
+    purchase: <Purchase {...ctx} id={Number(param)} />, merchant: <Merchant {...ctx} />, vault: <Vault {...ctx} />,
+    manager: <Manager {...ctx} />, arbiter: <Arbiter {...ctx} />, admin: <Admin {...ctx} />, account: <Account {...ctx} />,
+  };
+  const tabs = [['home', 'Home'], ['checkout', 'Checkout'], ['purchases', 'Purchases'], ['merchant', 'Merchant'], ['vault', 'Vault'], ['manager', 'Manager'], ['arbiter', 'Arbiter'], ['admin', 'Admin'], ['account', 'Account']];
+  return <div className="app enter" key={page}>
+    <nav>
+      <button className="logo" onClick={() => go('home')}><span className="mark"><i /><i /><i /><i /></span>Rivelle</button>
+      {tabs.map(([h, l]) => <button key={h} className={`tab${page === h ? ' on' : ''}`} onClick={() => go(h)}>{l}</button>)}
+      <span className="chip" title={pub}>{short(pub)} · {bal ? Number(bal.usd).toLocaleString() : '…'} TESTUSD</span>
+    </nav>
+    {busy && <div className="warn" style={{ margin: '0 22px 14px' }}><span className="spin" style={{ display: 'inline-block', width: 16, height: 16, margin: '0 10px 0 0', verticalAlign: -3 }} />{busy}</div>}
+    {pages[page] || pages.home}
+    {lastTx && <p style={{ padding: '0 22px 22px' }}><a className="chip" href={explorerTx(lastTx)} target="_blank" rel="noreferrer">View last transaction</a></p>}
+    {toast && <div id="toast" role="status" style={{ display: 'block' }} onClick={() => setToast('')}>{toast}</div>}
+  </div>;
+}
+
+function useLive<T>(fn: () => Promise<T>, deps: any[] = []) {
+  const [data, setData] = useState<T | null>(null); const [err, setErr] = useState('');
+  useEffect(() => { let live = true; fn().then(d => live && setData(d)).catch(e => live && setErr(String(e.message || e))); return () => { live = false; }; }, deps);
+  return { data, err };
+}
+
+function Home(c: any) {
+  const { data } = useLive(async () => {
+    const [vault, cover, payments, paused] = await Promise.all([
+      read<any>('get_vault', arg.u64(VAULT_ID)), read<bigint>('available_cover', arg.u64(VAULT_ID)),
+      scanPayments(), read<boolean>('is_paused')]);
+    return { vault, cover, payments, paused };
+  }, [c.tick]);
+  const open = data?.payments.filter(p => ['Open', 'Disputed', 'Answered'].includes(statusName(p.value.status))).length;
+  return <>
+    <section className="hero">
+      <div className="float note" style={{ left: '4%', top: 50, transform: 'rotate(-5deg)' }}>Goods never arrived? Open a dispute before the window closes.</div>
+      <div className="float" style={{ right: '3%', top: 40, transform: 'rotate(6deg)' }}><b>Cover vault</b><div>{data ? `${fmt(data.cover)} TESTUSD available` : 'Reading contract…'}<p className="bar" style={{ margin: '8px 0 0', width: '70%' }} /></div></div>
+      <div className="t3" style={{ left: '19%', top: 175, rotate: '-8deg' }}><i>✓</i></div>
+      <div className="t3" style={{ right: '19%', top: 150, rotate: '9deg' }}><i style={{ background: 'var(--green)' }}>$</i></div>
+      <div className="icon"><span className="mark"><i /><i /><i /><i /></span></div>
+      <h1>Merchants get paid now.<span>Buyers can still get money back.</span></h1>
+      <p>A stablecoin checkout that sets aside separate money to cover each purchase. Every figure here is read live from the Stellar testnet contract.</p>
+      <div className="row">
+        <button className="btn blue" onClick={() => go('checkout')}>Pay with cover</button>
+        <button className="btn" onClick={() => go('merchant')}>Sell with Rivelle</button>
+        <button className="btn" onClick={() => go('vault')}>Fund the vault</button>
+      </div>
+      <small>{data ? `${data.payments.length} payments on chain · ${open} still protected · new payments ${data.paused ? 'paused' : 'running'}` : 'Loading live contract state…'}</small>
+      <div className="float" style={{ left: '3%', bottom: -6, transform: 'rotate(4deg)' }}><b>Cover for 100 TESTUSD</b><div>Merchant bond, 20<p className="bar" style={{ width: '20%', ['--c' as any]: 'var(--pink)' }} /><br />Cover vault, 80<p className="bar" style={{ width: '80%', ['--c' as any]: 'var(--green)' }} /></div></div>
+      <div className="float" style={{ right: '4%', bottom: -6, transform: 'rotate(-4deg)' }}><b>If you dispute</b><div>The merchant answers, then an arbiter decides. A backup arbiter steps in if needed.</div></div>
+    </section>
+    <section className="sec"><h2>How a purchase stays protected<span>The merchant is paid at once. The cover waits.</span></h2>
+      <div className="three">{[['1. Order', 'The merchant creates an order and sends you the link. You see the price, the dispute window and both arbiters before paying.'],
+        ['2. Pay', 'The merchant receives the price less a fee. In the same transaction, enough to refund you in full is set aside.'],
+        ['3. Window', 'If it closes quietly, the cover is released. If you dispute and win, your refund is paid from the cover.']]
+        .map(s => <div className="float tile" key={s[0]}><b>{s[0]}</b><div>{s[1]}</div></div>)}</div></section>
+    <section className="sec"><h2>Live on testnet<span>Read it yourself, no trust needed</span></h2>
+      <div className="grid">
+        <Card title="Cover vault"><div className="big">{data ? fmt(data.vault.total_assets) : '…'} <small>TESTUSD</small></div>
+          <Line a="Available for cover" b={data ? fmt(data.cover) : '…'} /><Line a="Reserved" b={data ? fmt(data.vault.reserved) : '…'} />
+          <button className="btn full" onClick={() => go('vault')}>Open vault</button></Card>
+        <Card title="Contract"><p className="mute" style={{ wordBreak: 'break-all' }}>{CONTRACT_ID}</p>
+          <p style={{ marginTop: 14 }}><a className="chip" href={explorerContract} target="_blank" rel="noreferrer">View contract</a></p></Card>
+        <Card title="Your account"><div className="big">{c.bal ? Number(c.bal.usd).toLocaleString() : '…'} <small>TESTUSD</small></div>
+          <Line a="Address" b={short(c.pub)} /><button className="btn full" onClick={() => go('account')}>Open account</button></Card>
+      </div></section>
+    <section className="cta"><h2>Get paid at once, with buyers covered</h2><p>Apply to the vault, post your bond, create your first order.</p>
+      <button className="btn" onClick={() => go('merchant')}>Create merchant account</button></section>
+    <footer><div><span className="logo"><span className="mark"><i /><i /><i /><i /></span>Rivelle</span><p className="mute">Stablecoin checkout with money set aside for refunds.</p></div>
+      <div><b>Product</b><button onClick={() => go('checkout')}>Checkout</button><button onClick={() => go('vault')}>Vault</button></div>
+      <div><b>Roles</b><button onClick={() => go('merchant')}>Merchants</button><button onClick={() => go('manager')}>Managers</button><button onClick={() => go('arbiter')}>Arbiters</button></div>
+      <div className="mute end">© 2026 Rivelle. Stellar testnet. Cover depends on vault funds and merchant bonds. <a href={explorerContract} target="_blank" rel="noreferrer">View contract</a></div></footer>
+  </>;
+}
+
+function Checkout(c: any) {
+  const [amount, setAmount] = useState('45');
+  const [orderId, setOrderId] = useState(c.orderId || '');
+  const { data: order } = useLive(async () => orderId ? read<any>('get_order', arg.u64(Number(orderId))) : null, [orderId, c.tick]);
+  const { data: merchant } = useLive(async () => read<any>('get_merchant', arg.u64(VAULT_ID), arg.addr(order?.merchant || ACCOUNTS.seedMerchant)), [order, c.tick]);
+  const { data: cover } = useLive(() => read<bigint>('available_cover', arg.u64(VAULT_ID)), [c.tick]);
+  async function createAndPay() {
+    const r = await c.act('Creating order…', async () =>
+      write(operator('seedMerchant'), 'create_order', arg.u64(VAULT_ID), arg.addr(ACCOUNTS.seedMerchant), arg.i128(toUnits(amount)), await sha32('order-' + Date.now()), arg.u64(nowS() + 86400)));
+    if (r?.ret != null) { setOrderId(String(r.ret)); }
+  }
+  async function pay() {
+    const r = await c.act('Paying with cover…', () => write(c.kp, 'pay', arg.u64(Number(orderId)), arg.addr(c.pub)));
+    if (r?.ret != null) go('purchase/' + String(r.ret));
+  }
+  return <main><div className="head"><h2>Checkout</h2><span className="chip">Balance {c.bal ? Number(c.bal.usd).toLocaleString() : '…'} TESTUSD</span></div>
+    <div className="pay">
+      <Card title="Pay the seed store">
+        <label className="f">Amount (TESTUSD)<input type="number" value={amount} onChange={e => setAmount(e.target.value)} /></label>
+        <Line a="Merchant" b={short(ACCOUNTS.seedMerchant)} />
+        <Line a="Dispute window" b={merchant ? `${Number(merchant.dispute_window)} seconds after payment` : '…'} />
+        <Line a="Arbiter" b={merchant ? short(merchant.arbiter) : '…'} />
+        <Line a="Backup arbiter" b={merchant ? short(merchant.backup_arbiter) : '…'} />
+        <Line a="Cover available" b={cover != null ? fmt(cover) + ' TESTUSD' : '…'} />
+        <button className="btn blue full" disabled={!!c.busy} onClick={createAndPay}>Create order</button>
+      </Card>
+      <Card title="Pay an order">
+        <label className="f">Order ID<input value={orderId} onChange={e => setOrderId(e.target.value)} placeholder="From a payment link" /></label>
+        {order ? <>
+          <div className="big">{fmt(order.amount)} <small>TESTUSD</small></div>
+          <Line a="Merchant" b={short(order.merchant)} />
+          <Line a="Expires" b={`${new Date(Number(order.expiry) * 1000).toLocaleString()} (${left(Number(order.expiry), c.now)})`} />
+          <Line a="Status" b={Number(order.payment_id) ? 'Paid, payment ' + order.payment_id : 'Unpaid'} />
+          {Number(order.payment_id)
+            ? <button className="btn blue full" onClick={() => go('purchase/' + order.payment_id)}>View purchase</button>
+            : <button className="btn blue full" disabled={!!c.busy} onClick={pay}>Pay {fmt(order.amount)} TESTUSD</button>}
+        </> : <p className="mute">Create an order, or paste an order ID from a merchant payment link. Paying reserves full refund cover in the same transaction.</p>}
+      </Card>
+    </div></main>;
+}
+
+function Purchases(c: any) {
+  const { data, err } = useLive(() => scanPayments(), [c.tick]);
+  const mine = data?.filter(p => p.value.buyer === c.pub || p.value.merchant === c.pub) || [];
+  const rows = (list: any[]) => list.length ? <div className="scroll"><table><thead><tr><th>Payment</th><th>Amount</th><th>Status</th><th>Buyer</th><th>Merchant</th><th /></tr></thead>
+    <tbody>{list.map(p => <tr key={p.id} className="tr" onClick={() => go('purchase/' + p.id)}><td>#{p.id}</td><td>{fmt(p.value.amount)}</td>
+      <td><span className="st">{statusName(p.value.status)}</span></td><td>{short(p.value.buyer)}</td><td>{short(p.value.merchant)}</td><td>Open</td></tr>)}</tbody></table></div>
+    : <p className="mute">Nothing here yet.</p>;
+  return <main><div className="head"><h2>Purchases</h2><button className="btn blue" onClick={() => go('checkout')}>New payment</button></div>
+    <div className="grid">
+      <Card title="Yours" w="w12">{data ? rows(mine) : <p className="mute">{err || 'Reading payments from chain…'}</p>}</Card>
+      <Card title="All payments on this contract" w="w12">{data ? rows([...data].reverse()) : <p className="mute">Reading payments from chain…</p>}</Card>
+    </div></main>;
+}
+
+function Purchase(c: any) {
+  const { data: p, err } = useLive(() => read<any>('get_payment', arg.u64(c.id)), [c.id, c.tick]);
+  const { data: claimable } = useLive(() => read<bigint>('claimable_balance', arg.addr(c.pub)), [c.tick]);
+  const [award, setAward] = useState('');
+  const [evidence, setEvidence] = useState('');
+  if (!p) return <main><div className="head"><h2>Purchase #{c.id}</h2></div><div className="grid"><Card title="Payment" w="w12"><p className="mute">{err || 'Reading payment from chain…'}</p></Card></div></main>;
+  const status = statusName(p.status);
+  const isBuyer = p.buyer === c.pub, isMerchant = p.merchant === c.pub, seedMerchant = p.merchant === ACCOUNTS.seedMerchant;
+  const merchantSigner = isMerchant ? c.kp : seedMerchant ? operator('seedMerchant') : null;
+  const steps = ['Paid', 'Protected', 'Dispute window', 'Settled'];
+  const at = status === 'Open' ? 1 : ['Disputed', 'Answered'].includes(status) ? 2 : 3;
+  return <main><div className="head"><h2>Purchase #{c.id}</h2><span className="st">{status}</span></div>
+    <div className="grid">
+      <Card title="Protection timeline" w="w12"><ol className="tl">{steps.map((s, i) => <li key={s} className={i < at ? 'done' : i === at ? 'now' : ''}>{s}</li>)}</ol></Card>
+      <Card title="Payment" w="w8">
+        <div className="big">{fmt(p.amount)} <small>TESTUSD</small></div>
+        <Line a="Buyer" b={short(p.buyer) + (isBuyer ? ' (you)' : '')} /><Line a="Merchant" b={short(p.merchant) + (isMerchant ? ' (you)' : '')} />
+        <Line a="Bond reserved" b={fmt(p.bond_reserved)} /><Line a="Vault reserved" b={fmt(p.vault_reserved)} />
+        <Line a="Fee paid" b={fmt(p.fee_paid)} /><Line a="Refunded so far" b={fmt(p.voluntary_refunded)} />
+        <Line a="Dispute deadline" b={`${new Date(Number(p.dispute_deadline) * 1000).toLocaleTimeString()} (${left(Number(p.dispute_deadline), c.now)})`} />
+        {Number(p.response_deadline) > 0 && <Line a="Merchant must answer" b={left(Number(p.response_deadline), c.now)} />}
+        {Number(p.ruling_deadline) > 0 && <Line a="Arbiter must rule" b={left(Number(p.ruling_deadline), c.now)} />}
+        {Number(p.backup_deadline) > 0 && <Line a="Backup arbiter until" b={left(Number(p.backup_deadline), c.now)} />}
+        <Line a="Dispute deposit" b={fmt(p.deposit_amount)} />
+      </Card>
+      <Card title="Actions">
+        <label className="f">Evidence note<input value={evidence} onChange={e => setEvidence(e.target.value)} placeholder="What happened" /></label>
+        {status === 'Open' && isBuyer && <button className="btn blue full" disabled={!!c.busy} onClick={async () =>
+          c.act('Opening dispute…', async () => write(c.kp, 'open_dispute', arg.u64(c.id), arg.addr(c.pub), await sha32(evidence || 'dispute-' + c.id)))}>Open dispute, deposit {fmt(p.deposit_amount)}</button>}
+        {status === 'Open' && merchantSigner && <>
+          <label className="f">Voluntary refund (TESTUSD)<input type="number" value={award} onChange={e => setAward(e.target.value)} placeholder={fmt(p.amount)} /></label>
+          <button className="btn full" disabled={!!c.busy} onClick={() => c.act('Refunding…', () =>
+            write(merchantSigner, 'voluntary_refund', arg.u64(c.id), arg.addr(p.merchant), arg.i128(toUnits(award || fmt(p.amount).replace(/,/g, '')))))}>Refund buyer</button></>}
+        {status === 'Disputed' && merchantSigner && <button className="btn blue full" disabled={!!c.busy} onClick={async () =>
+          c.act('Answering dispute…', async () => write(merchantSigner, 'answer_dispute', arg.u64(c.id), arg.addr(p.merchant), await sha32(evidence || 'answer-' + c.id), arg.bool(true)))}>Answer dispute with deposit</button>}
+        {status === 'Disputed' && c.now > Number(p.response_deadline) && <button className="btn blue full" disabled={!!c.busy} onClick={() =>
+          c.act('Claiming silent win…', () => write(c.kp, 'claim_silent_win', arg.u64(c.id)))}>Claim silent win</button>}
+        {status === 'Answered' && <>
+          <label className="f">Award to buyer (TESTUSD, 0 to {fmt(p.amount)})<input type="number" value={award} onChange={e => setAward(e.target.value)} /></label>
+          <button className="btn blue full" disabled={!!c.busy} onClick={() => c.act('Ruling…', () =>
+            write(operator(c.now <= Number(p.ruling_deadline) ? 'arbiter' : 'backup'), 'rule', arg.u64(c.id),
+              arg.addr(c.now <= Number(p.ruling_deadline) ? ACCOUNTS.arbiter : ACCOUNTS.backup), arg.i128(toUnits(award || '0'))))}>Rule as arbiter</button>
+          {c.now > Number(p.backup_deadline) && <button className="btn full" disabled={!!c.busy} onClick={() =>
+            c.act('Claiming lapsed…', () => write(c.kp, 'claim_lapsed', arg.u64(c.id)))}>Claim lapsed</button>}</>}
+        {status === 'Open' && c.now > Number(p.dispute_deadline) && <button className="btn blue full" disabled={!!c.busy} onClick={() =>
+          c.act('Closing payment…', () => write(c.kp, 'close_expired', arg.u64(c.id)))}>Close, release cover</button>}
+        <Line a="Claimable by you" b={claimable != null ? fmt(claimable) + ' TESTUSD' : '…'} />
+        {claimable != null && claimable > 0n && <button className="btn blue full" disabled={!!c.busy} onClick={() =>
+          c.act('Claiming…', () => write(c.kp, 'claim', arg.addr(c.pub)))}>Claim {fmt(claimable)} TESTUSD</button>}
+        {!isBuyer && !merchantSigner && status === 'Open' && <p className="mute">You are watching this purchase. Buyer and merchant actions appear for their accounts.</p>}
+      </Card>
+    </div></main>;
+}
+
+function Merchant(c: any) {
+  const { data: m, err } = useLive(() => read<any>('get_merchant', arg.u64(VAULT_ID), arg.addr(c.pub)).catch(() => null), [c.tick]);
+  const { data: room } = useLive(() => m ? read<bigint>('merchant_room', arg.u64(VAULT_ID), arg.addr(c.pub)) : Promise.resolve(null), [m, c.tick]);
+  const { data: orders } = useLive(() => scanOrders(), [c.tick]);
+  const [limit, setLimit] = useState('2000'); const [bond, setBond] = useState('400');
+  const [amount, setAmount] = useState('45'); const [expiry, setExpiry] = useState('60');
+  const status = m ? statusName(m.status) : 'None';
+  async function apply() {
+    await c.act('Applying to vault…', async () => write(c.kp, 'apply', arg.u64(VAULT_ID), arg.addr(c.pub), await sha32('store-' + c.pub), arg.i128(toUnits(limit)), arg.i128(toUnits(bond))));
+    await c.act('Manager reviewing…', () => write(operator('manager'), 'review_application', arg.u64(VAULT_ID), arg.addr(ACCOUNTS.manager), arg.addr(c.pub)));
+    await c.act('Manager approving…', () => write(operator('manager'), 'approve_merchant', arg.u64(VAULT_ID), arg.addr(ACCOUNTS.manager), arg.addr(c.pub),
+      arg.i128(toUnits(limit)), arg.u32(TERMS.bondBps), arg.u32(TERMS.feeBps), arg.u64(TERMS.disputeWindow), arg.u64(TERMS.responseSecs), arg.u64(TERMS.rulingSecs),
+      arg.addr(ACCOUNTS.arbiter), arg.addr(ACCOUNTS.backup)));
+  }
+  const mine = orders?.filter(o => o.value.merchant === c.pub) || [];
+  return <main><div className="head"><h2>Merchant</h2><span className="st">{status}</span></div>
+    <div className="grid">
+      {!m || status === 'None' || status === 'Rejected' ? <Card title="Apply to Harbor Vault" w="w8">
+        <label className="f">Requested limit (TESTUSD)<input type="number" value={limit} onChange={e => setLimit(e.target.value)} /></label>
+        <label className="f">Bond you will post<input type="number" value={bond} onChange={e => setBond(e.target.value)} /></label>
+        <p className="mute">Terms: 20% bond per payment, 2% fee, {TERMS.disputeWindow}s dispute window. Approval waits {TERMS.disputeWindow + TERMS.responseSecs + 2 * TERMS.rulingSecs}s before activation so depositors can exit first.</p>
+        <button className="btn blue full" disabled={!!c.busy} onClick={apply}>Apply, manager reviews and approves</button>
+      </Card> : <Card title="Your merchant record" w="w8">
+        <Line a="Status" b={status} /><Line a="Limit" b={fmt(m.limit)} /><Line a="Free bond" b={fmt(m.free_bond)} />
+        <Line a="Room left" b={room != null ? fmt(room) : '…'} /><Line a="Losses counted" b={fmt(m.cumulative_losses)} />
+        <Line a="Activation time" b={Number(m.activation_time) ? `${new Date(Number(m.activation_time) * 1000).toLocaleTimeString()} (${left(Number(m.activation_time), c.now)})` : '—'} />
+        <label className="f">Bond amount<input type="number" value={bond} onChange={e => setBond(e.target.value)} /></label>
+        <div className="row" style={{ justifyContent: 'flex-start' }}>
+          <button className="btn blue" disabled={!!c.busy} onClick={() => c.act('Posting bond…', () => write(c.kp, 'post_bond', arg.u64(VAULT_ID), arg.addr(c.pub), arg.i128(toUnits(bond))))}>Post bond</button>
+          <button className="btn" disabled={!!c.busy} onClick={() => c.act('Withdrawing bond…', () => write(c.kp, 'withdraw_bond', arg.u64(VAULT_ID), arg.addr(c.pub), arg.i128(toUnits(bond))))}>Withdraw free bond</button>
+          {status !== 'Active' && <button className="btn blue" disabled={!!c.busy || c.now < Number(m.activation_time)} onClick={() =>
+            c.act('Activating…', () => write(c.kp, 'activate_merchant', arg.u64(VAULT_ID), arg.addr(c.pub)))}>Activate{c.now < Number(m.activation_time) ? ` in ${left(Number(m.activation_time), c.now)}` : ''}</button>}
+        </div>
+      </Card>}
+      <Card title="Create order">
+        <label className="f">Amount (TESTUSD)<input type="number" value={amount} onChange={e => setAmount(e.target.value)} /></label>
+        <label className="f">Expires in minutes<input type="number" value={expiry} onChange={e => setExpiry(e.target.value)} /></label>
+        <button className="btn blue full" disabled={!!c.busy || status !== 'Active'} onClick={async () => {
+          const r = await c.act('Creating order…', async () => write(c.kp, 'create_order', arg.u64(VAULT_ID), arg.addr(c.pub), arg.i128(toUnits(amount)), await sha32('order-' + Date.now()), arg.u64(nowS() + Number(expiry) * 60)));
+          if (r?.ret != null) go('checkout/' + String(r.ret));
+        }}>{status === 'Active' ? 'Create payment link' : 'Activate first to create orders'}</button>
+      </Card>
+      <Card title="Your orders" w="w12">{mine.length ? <div className="scroll"><table><thead><tr><th>Order</th><th>Amount</th><th>Expires</th><th>Status</th><th /></tr></thead>
+        <tbody>{mine.map(o => <tr key={o.id}><td>#{o.id}</td><td>{fmt(o.value.amount)}</td><td>{left(Number(o.value.expiry), c.now)}</td>
+          <td>{Number(o.value.payment_id) ? 'Paid' : 'Unpaid'}</td>
+          <td><button className="chip" onClick={() => { navigator.clipboard?.writeText(location.origin + location.pathname + '#checkout/' + o.id); }}>Copy link</button></td></tr>)}</tbody></table></div>
+        : <p className="mute">No orders yet.</p>}</Card>
+    </div></main>;
+}
+
+function Vault(c: any) {
+  const { data, err } = useLive(async () => {
+    const [vault, cover, shares, queued, claimable] = await Promise.all([
+      read<any>('get_vault', arg.u64(VAULT_ID)), read<bigint>('available_cover', arg.u64(VAULT_ID)),
+      read<bigint>('shares_balance', arg.u64(VAULT_ID), arg.addr(c.pub)), read<bigint>('queued_balance', arg.u64(VAULT_ID), arg.addr(c.pub)),
+      read<bigint>('claimable_balance', arg.addr(c.pub))]);
+    return { vault, cover, shares, queued, claimable };
+  }, [c.tick]);
+  const [amount, setAmount] = useState('100'); const [sharesIn, setSharesIn] = useState('');
+  return <main><div className="head"><h2>Harbor Vault</h2><span className="chip">Manager {short(ACCOUNTS.manager)}</span></div>
+    <div className="grid">
+      <Card title="Cover vault" w="w8">
+        <div className="big">{data ? fmt(data.cover) : '…'} <small>TESTUSD available for cover</small></div>
+        <Line a="Vault total" b={data ? fmt(data.vault.total_assets) : '…'} /><Line a="Reserved" b={data ? fmt(data.vault.reserved) : '…'} />
+        <Line a="Total shares" b={data ? fmt(data.vault.total_shares) : '…'} /><Line a="Queued shares" b={data ? fmt(data.vault.queued_shares) : '…'} />
+        {err && <p className="mute">{err}</p>}
+      </Card>
+      <Card title="Your position">
+        <Line a="Your shares" b={data ? fmt(data.shares) : '…'} /><Line a="Queued to exit" b={data ? fmt(data.queued) : '…'} />
+        <Line a="Claimable" b={data ? fmt(data.claimable) : '…'} />
+        {data && data.claimable > 0n && <button className="btn blue full" disabled={!!c.busy} onClick={() => c.act('Claiming…', () => write(c.kp, 'claim', arg.addr(c.pub)))}>Claim {fmt(data.claimable)}</button>}
+        {data && data.queued > 0n && <button className="btn full" disabled={!!c.busy} onClick={() => c.act('Claiming exit…', () => write(c.kp, 'claim_exit', arg.u64(VAULT_ID), arg.addr(c.pub)))}>Claim exit</button>}
+      </Card>
+      <Card title="Deposit">
+        <label className="f">Amount (TESTUSD)<input type="number" value={amount} onChange={e => setAmount(e.target.value)} /></label>
+        <button className="btn blue full" disabled={!!c.busy} onClick={() => c.act('Depositing…', () => write(c.kp, 'deposit', arg.u64(VAULT_ID), arg.addr(c.pub), arg.i128(toUnits(amount))))}>Deposit, earn from fees</button>
+        <p className="mute" style={{ marginTop: 12 }}>Deposits back buyer refunds. They can be lost when claims are paid.</p>
+      </Card>
+      <Card title="Withdraw">
+        <label className="f">Shares<input type="number" value={sharesIn} onChange={e => setSharesIn(e.target.value)} placeholder={data ? fmt(data.shares) : ''} /></label>
+        <div className="row" style={{ justifyContent: 'flex-start' }}>
+          <button className="btn blue" disabled={!!c.busy} onClick={() => c.act('Withdrawing…', () => write(c.kp, 'withdraw', arg.u64(VAULT_ID), arg.addr(c.pub), arg.i128(toUnits(sharesIn || '0'))))}>Withdraw free shares</button>
+          <button className="btn" disabled={!!c.busy} onClick={() => c.act('Requesting exit…', () => write(c.kp, 'request_exit', arg.u64(VAULT_ID), arg.addr(c.pub), arg.i128(toUnits(sharesIn || '0'))))}>Queue exit</button>
+        </div>
+        <p className="mute" style={{ marginTop: 12 }}>Reserved cover cannot leave. Queued exits pay as reserves release.</p>
+      </Card>
+    </div></main>;
+}
+
+function Manager(c: any) {
+  const { data } = useLive(async () => {
+    const payments = await scanPayments();
+    const addrs = [...new Set([ACCOUNTS.seedMerchant, c.pub, ...payments.map(p => p.value.merchant)])];
+    const merchants = await Promise.all(addrs.map(async a => ({ a, m: await read<any>('get_merchant', arg.u64(VAULT_ID), arg.addr(a)).catch(() => null) })));
+    return merchants.filter(x => x.m && statusName(x.m.status) !== 'None');
+  }, [c.tick]);
+  const [limit, setLimit] = useState('2000');
+  return <main><div className="head"><h2>Vault manager</h2><span className="chip">{short(ACCOUNTS.manager)}</span></div>
+    <div className="grid"><Card title="Merchants" w="w12">
+      {data ? data.length ? <div className="scroll"><table><thead><tr><th>Merchant</th><th>Status</th><th>Limit</th><th>Free bond</th><th>Losses</th><th>New limit</th><th /></tr></thead>
+        <tbody>{data.map(({ a, m }) => <tr key={a}><td>{short(a)}{a === c.pub ? ' (you)' : ''}</td><td><span className="st">{statusName(m.status)}</span></td>
+          <td>{fmt(m.limit)}</td><td>{fmt(m.free_bond)}</td><td>{fmt(m.cumulative_losses)}</td>
+          <td><input style={{ width: 110 }} type="number" value={limit} onChange={e => setLimit(e.target.value)} /></td>
+          <td><div className="row" style={{ justifyContent: 'flex-start', flexWrap: 'nowrap' }}>
+            {statusName(m.status) === 'Active'
+              ? <button className="chip" disabled={!!c.busy} onClick={() => c.act('Suspending…', () => write(operator('manager'), 'suspend_merchant', arg.u64(VAULT_ID), arg.addr(ACCOUNTS.manager), arg.addr(a)))}>Suspend</button>
+              : <button className="chip" disabled={!!c.busy} onClick={() => c.act('Resuming…', () => write(operator('manager'), 'resume_merchant', arg.u64(VAULT_ID), arg.addr(ACCOUNTS.manager), arg.addr(a)))}>Resume</button>}
+            <button className="chip" disabled={!!c.busy} onClick={() => c.act('Setting limit…', () => write(operator('manager'), 'set_limit', arg.u64(VAULT_ID), arg.addr(ACCOUNTS.manager), arg.addr(a), arg.i128(toUnits(limit))))}>Set limit</button>
+            <button className="chip" disabled={!!c.busy} onClick={() => c.act('Applying pending limit…', () => write(c.kp, 'apply_pending_limit', arg.u64(VAULT_ID), arg.addr(a)))}>Apply pending</button>
+          </div></td></tr>)}</tbody></table></div> : <p className="mute">No merchants yet.</p> : <p className="mute">Reading merchants from chain…</p>}
+      <p className="mute" style={{ marginTop: 14 }}>Limit raises wait through the approval delay. Lowering and suspending are immediate.</p>
+    </Card></div></main>;
+}
+
+function Arbiter(c: any) {
+  const { data } = useLive(() => scanPayments(), [c.tick]);
+  const open = data?.filter(p => ['Disputed', 'Answered'].includes(statusName(p.value.status))) || [];
+  return <main><div className="head"><h2>Arbiter</h2><span className="chip">{short(ACCOUNTS.arbiter)} · backup {short(ACCOUNTS.backup)}</span></div>
+    <div className="grid"><Card title="Cases waiting" w="w12">
+      {data ? open.length ? <div className="scroll"><table><thead><tr><th>Payment</th><th>Amount</th><th>Status</th><th>Deadline</th><th /></tr></thead>
+        <tbody>{open.map(p => <tr key={p.id} className="tr" onClick={() => go('purchase/' + p.id)}><td>#{p.id}</td><td>{fmt(p.value.amount)}</td>
+          <td><span className="st">{statusName(p.value.status)}</span></td>
+          <td>{left(Number(statusName(p.value.status) === 'Disputed' ? p.value.response_deadline : p.value.ruling_deadline), c.now)}</td><td>Open case</td></tr>)}</tbody></table></div>
+        : <p className="mute">No open disputes. Pay for something and dispute it to see a case here.</p> : <p className="mute">Reading cases from chain…</p>}
+    </Card></div></main>;
+}
+
+function Admin(c: any) {
+  const { data } = useLive(async () => {
+    const [paused, admin, token] = await Promise.all([read<boolean>('is_paused'), read<string>('get_admin'), read<string>('get_token')]);
+    return { paused, admin, token };
+  }, [c.tick]);
+  return <main><div className="head"><h2>Admin</h2><span className="st">{data ? data.paused ? 'Paused' : 'Running' : '…'}</span></div>
+    <div className="grid">
+      <Card title="Contract" w="w8">
+        <Line a="Contract" b={short(CONTRACT_ID)} /><Line a="Token" b={data ? short(data.token) : '…'} /><Line a="Admin" b={data ? short(data.admin) : '…'} />
+        <Line a="New payments" b={data ? data.paused ? 'Paused' : 'Running' : '…'} />
+        <p className="mute" style={{ marginTop: 12 }}>Pause blocks new payments only. Disputes, refunds, claims and withdrawals keep working.</p>
+        <button className="btn blue full" disabled={!!c.busy || !data} onClick={() => c.act(data!.paused ? 'Resuming payments…' : 'Pausing payments…', () =>
+          write(operator('admin'), 'set_paused', arg.bool(!data!.paused)))}>{data?.paused ? 'Resume payments' : 'Pause payments'}</button>
+      </Card>
+      <Card title="Proof">
+        <p><a className="chip" href={explorerContract} target="_blank" rel="noreferrer">Contract on explorer</a></p>
+        <p style={{ marginTop: 12 }}><a className="chip" href="https://github.com/thisishaidee/rivelle/blob/main/docs/deployments.md" target="_blank" rel="noreferrer">Deployments and proof</a></p>
+        <p className="mute" style={{ marginTop: 14 }}>Stellar testnet. TESTUSD is the test token for this deployment, not Circle USDC.</p>
+      </Card>
+    </div></main>;
+}
+
+function Account(c: any) {
+  const [secret, setSecret] = useState('');
+  const [show, setShow] = useState(false);
+  const { data: claimable } = useLive(() => read<bigint>('claimable_balance', arg.addr(c.pub)), [c.tick]);
+  return <main><div className="head"><h2>Account</h2><span className="chip">Stellar testnet</span></div>
+    <div className="grid">
+      <Card title="Your testnet account" w="w8">
+        <div className="big">{c.bal ? Number(c.bal.usd).toLocaleString() : '…'} <small>TESTUSD</small></div>
+        <Line a="Address" b={short(c.pub)} /><Line a="XLM for fees" b={c.bal?.xlm || '…'} />
+        <Line a="Claimable" b={claimable != null ? fmt(claimable) : '…'} />
+        <div className="row" style={{ justifyContent: 'flex-start', marginTop: 16 }}>
+          <button className="btn blue" disabled={!!c.busy} onClick={() => c.act('Topping up…', async () => { await provision(c.kp, () => {}); })}>Top up from faucet</button>
+          {claimable != null && claimable > 0n && <button className="btn" disabled={!!c.busy} onClick={() => c.act('Claiming…', () => write(c.kp, 'claim', arg.addr(c.pub)))}>Claim {fmt(claimable)}</button>}
+          <button className="chip" onClick={() => navigator.clipboard?.writeText(c.pub)}>Copy address</button>
+        </div>
+      </Card>
+      <Card title="Key">
+        <p className="mute">Your testnet secret lives in this browser only. Export it to use the same account elsewhere, or import another testnet secret.</p>
+        <button className="btn full" onClick={() => setShow(!show)}>{show ? 'Hide secret' : 'Show secret'}</button>
+        {show && <pre style={{ marginTop: 12 }}>{c.kp.secret()}</pre>}
+        <label className="f" style={{ marginTop: 16 }}>Import secret<input value={secret} onChange={e => setSecret(e.target.value)} placeholder="S…" /></label>
+        <button className="btn full" onClick={() => { try { c.setKp(importSecret(secret)); setSecret(''); } catch { alert('That secret is not valid'); } }}>Import</button>
+      </Card>
+    </div></main>;
 }

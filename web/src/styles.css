@@ -186,3 +186,31 @@ summary{transition:color .2s}summary:hover{color:var(--blue)}
 tr{transition:background .2s}
 @media(max-width:900px){.hero .float{animation:bob 3.6s ease-in-out infinite alternate}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;translate:none}}
+
+/* wide desktop */
+.app{max-width:min(1560px,97vw)}
+@media(min-width:1100px){
+ body{padding:22px}
+ main{padding:14px 36px 36px}
+ nav{padding:20px 36px}
+ .grid{gap:18px}
+ .card{grid-column:span 3}
+ .card.w8{grid-column:span 6}
+ .card.w12{grid-column:span 12}
+ .pay{grid-template-columns:1.2fr 1fr;gap:18px;padding:0 36px 36px;max-width:1280px;margin:auto}
+ .hero{min-height:780px;margin:0 14px 14px}
+ .hero h1{font-size:clamp(48px,4.6vw,76px)}
+ .sec{padding:84px 48px}
+ .three,.two{gap:18px;max-width:1320px;margin:auto}
+ .split{max-width:860px}
+ .cta{margin:0 14px;padding:64px 32px}
+ footer{padding:56px 48px 32px}
+ .head h2{font-size:44px}
+}
+@media(min-width:700px) and (max-width:1099px){
+ .app{max-width:98vw}
+ main{padding:12px 24px 30px}
+ .card{grid-column:span 6}
+ .card.w8,.card.w12{grid-column:span 12}
+ .hero{min-height:640px}
+}

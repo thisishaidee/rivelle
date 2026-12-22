@@ -23,11 +23,24 @@ docs/proof-run.log and checks every recorded hash on Stellar testnet RPC.
 - Silent merchant win: [053ea6560184e3382fde73741392972a7333e37eda41d25e168a8b5b5d555077](https://stellar.expert/explorer/testnet/tx/053ea6560184e3382fde73741392972a7333e37eda41d25e168a8b5b5d555077)
 - Exit queue claim: [48da85b24e62b495ff2945b3e9a58578886b473844a2e89e8aac4f94bddbbaf4](https://stellar.expert/explorer/testnet/tx/48da85b24e62b495ff2945b3e9a58578886b473844a2e89e8aac4f94bddbbaf4)
 
+Live app: https://rivelle-live.vercel.app/ wired end to end to a fresh
+instance of the same contract wasm on Stellar testnet:
+`CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7` with TESTUSD token `CBJKNEXMOENP35RYRMHYGKTWVDIDA6XV4ZUUXORLWI55OK6V7EY3XYRC`.
+Browser accounts are testnet keypairs in local storage, funded by
+Friendbot and a testnet faucet. Every screen reads live contract state
+and every action signs a real testnet transaction: checkout, pay,
+dispute, answer, ruling, claim, merchant apply and bond, vault deposit
+and withdraw, manager and admin actions. Run log: docs/live-run.txt.
+Reprove it: `node scripts/e2e-live.mjs`.
+
 Real: contract cover engine, vault shares, exit queue, merchant
 application with delay and disputes, proved on testnet with a labelled
-demo token, not Circle USDC. Simulated: placeholder figures on some web screens until full wiring lands. Missing or roadmap: real passkey checkout,
-real CCTP payment in and send out, Circle USDC proof run, indexer,
-keeper, evidence storage.
+demo token, not Circle USDC. Missing or roadmap: real passkey checkout,
+real CCTP payment in and send out, Circle USDC proof run, keeper,
+evidence storage. Testnet operator keys for manager, arbiter, admin,
+seed merchant and faucet ship in the web client so every role flow can
+complete on testnet; they hold no real value and production needs
+separate signers.
 
 One source of truth for IDs, hashes and counts: docs/deployments.md.
 Story by story proof: docs/evidence-matrix.md.
@@ -44,12 +57,12 @@ Merchants apply to a vault, the manager reviews, approval waits through a delay 
 
 Real now:
 - Soroban contract in contracts/ with 19 accounting tests passing, deployed on Stellar testnet with a verified proof story.
-- Phone first React and Vite frontend in web/ by Shay xn, with contract read paths wired through Soroban RPC simulation (vault, cover, merchant room, payment, paused), full 42 proof links and a Horizon read for transaction status. Placeholder figures on some screens and writes remain open.
+- React and Vite frontend in web/ by Shay xn, wired end to end: live reads and signed writes for buyer, merchant, vault, manager, arbiter and admin flows. No placeholder figures, no sample data.
 - CCTP spike in spikes/cctp/ with tested amount conversion, address checks, hook data builder and a send state machine that can never burn twice.
 - Official Circle and Stellar facts verified in docs/cctp-passkey-notes.md.
 
 Simulated:
-- Placeholder balances, payments, disputes, rulings, shares and send out steps on some screens until full contract wiring lands. Contract reads listed above are live.
+- Nothing in the web app. Balances, payments, disputes, rulings and shares are read from chain and changed by signed transactions.
 
 Missing or later:
 - Passkey smart account checkout with relayer, real CCTP transfers, indexer, keeper service, evidence storage, notifications, account recovery.

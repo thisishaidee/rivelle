@@ -85,8 +85,14 @@ Real and proved on testnet: contract cover engine, vault shares, exit
 queue, merchant application with approval delay, disputes, claimable
 refunds, pause scope in unit tests.
 
-Simulated: placeholder figures on some web screens. Contract read paths
-are wired live through Soroban RPC, with full 42 proof links.
+Live web deployment, Dec 22 2026: fresh instance of the same wasm at
+`CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7`, TESTUSD SAC `CBJKNEXMOENP35RYRMHYGKTWVDIDA6XV4ZUUXORLWI55OK6V7EY3XYRC`, vault 1 seeded
+with 20,000 TESTUSD, seed merchant active. The web app at
+https://rivelle-live.vercel.app/ reads and writes this contract end to
+end. Deploy and e2e hashes in docs/live-run.txt. The proof contract
+above stays the recorded 42 transaction story; the live instance exists
+because its token issuer and operator accounts let browser users fund
+accounts and complete every role flow on testnet.
 
 Roadmap, not proved: real passkey checkout, real CCTP payment in, real
 CCTP send out, Circle USDC proof run, indexer, keeper service, evidence
