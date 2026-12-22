@@ -18,9 +18,9 @@ until a Circle USDC proof run lands.
 
 Around the contract:
 
-- `web/` phone first demo. Simulated and labelled until contract wiring
-  lands. Checkout payment link, merchant page, manager page, buyer dispute
-  view, proof runner.
+- `web/` phone first frontend with live Soroban contract reads and proof
+  links. Placeholder figures remain on some screens. Checkout payment link,
+  merchant page, manager page, buyer dispute view, proof runner.
 - `spikes/cctp/` cross chain code and tests. Roadmap for real transfers.
 - `scripts/` testnet proof runner and the no keys verify script. Proved.
 - Evidence files stay off chain. Only evidence hashes go on chain.

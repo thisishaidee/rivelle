@@ -85,8 +85,8 @@ Real and proved on testnet: contract cover engine, vault shares, exit
 queue, merchant application with approval delay, disputes, claimable
 refunds, pause scope in unit tests.
 
-Simulated and labelled: web demo balances, payments, disputes, rulings,
-shares and send out steps until contract wiring lands.
+Simulated: placeholder figures on some web screens. Contract read paths
+are wired live through Soroban RPC, with full 42 proof links.
 
 Roadmap, not proved: real passkey checkout, real CCTP payment in, real
 CCTP send out, Circle USDC proof run, indexer, keeper service, evidence

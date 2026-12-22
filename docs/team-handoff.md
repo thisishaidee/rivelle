@@ -20,8 +20,8 @@ Contract core, contracts/:
 - Owner: open for the contributor to claim, or Haidee to assign.
 
 Web app, web/:
-- Phone first demo, checkout payment link, merchant page, manager page, proof runner. Status: built as labelled simulation, 29 engine tests pass.
-- Next: contributor frontend task. Polish phone first screens, wire read paths and proof links to the deployed testnet contract, keep simulation labelling honest until live wiring is proved.
+- Phone first frontend, checkout payment link, merchant page, manager page, proof runner. Status: screens polished, live contract reads and 42 proof links wired, placeholder figures remain on some screens.
+- Next: signing/passkey decision and write wiring, then remaining placeholder figures.
 - Owner: contributor, Shay xn.
 
 CCTP and passkey, spikes/ and docs/cctp-passkey-notes.md:
