@@ -1,5 +1,11 @@
-node_modules/
-dist/
 .env
 .env.*
 !.env.example
+*.secret
+secrets/
+.stellar/
+target/
+node_modules/
+dist/
+.DS_Store
+*.log

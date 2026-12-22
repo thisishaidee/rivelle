@@ -1,0 +1,1 @@
+{"description":"Dependency light CCTP plus passkey proof spike for Rivelle. Testnet only.","engines":{"node":">=24"},"name":"rivelle-cctp-spike","private":true,"scripts":{"probe":"node probes/read-only-check.mjs","test":"node --test"},"type":"module"}

@@ -1,0 +1,68 @@
+== accounts deployer=GCDSD4BCF5T3BP55BJVRJZVTZESON7SGOSQEIDBJT4X2QD3NCBZTWMTF manager=GCITE4U6QG4TRJNQDRPGSYNVV2IILKIBBR4MO4Q4NCDUYPSHCQY4L6GX merchant=GAPZJGD553GHVCOL4NDZZ6O3YHCXR6UJ2QKQVZTMKII7ZYWHZYFMXEXE buyer=GCOHLPIOQXFU55CIQO5OEW3R777QSKRRUSIWHMT5RFHRQBJJCNN6CBTC
+token_sac=CD3WI2GEOMZNXKYTDBSMV7NTCA2TWHLNRXN3LXE3TS6ETQMYRR7TB4S6 asset=TESTUSD:GCDSD4BCF5T3BP55BJVRJZVTZESON7SGOSQEIDBJT4X2QD3NCBZTWMTF
+deploy_sac simulation_failed HostError: Error(Storage, ExistingValue)
+deploy_sac already exists, continuing
+trustline_manager status=SUCCESS tx=de4f9da15f9735aafe619113d70d8e4e6ef5e5d926ab880c9de0034c1fd7a1fb return=null
+trustline_merchant status=SUCCESS tx=d75301b11e85804b81ed6949dfd104eb936da759c61cab7813db639a8b52e0e4 return=null
+trustline_buyer status=SUCCESS tx=3ba917d938225c5a5e06c8275b688775ae303be9de1ca9aba9e4f8590f55b597 return=null
+trustline_arbiter status=SUCCESS tx=28fd58c7ea279fb983568e6901a0b54174d014af83325b8873b1c9ec68fe0c6a return=null
+trustline_backup status=SUCCESS tx=11c7f7b97af3f7cfdd5ca9363c8b9fd1fd75edd13f409217322c355363c1fe28 return=null
+trustline_depositor status=SUCCESS tx=f77b1640a300fcccebb3aa6649eb990e479f5e24369c4d740ee4abf6dd3b3ddf return=null
+mint_depositor status=SUCCESS tx=d9f408d5ac1ebe96fb009138d7b71aa14683f57cac0854deb1ac4d00adf901f6 return=null
+mint_merchant status=SUCCESS tx=642cc2d1595d664f5a42a52d82a40a7ca63fef0c3e504ec788f66a619b49ff91 return=null
+mint_buyer status=SUCCESS tx=22bcae7ce2fcaecc7542548c9b10224a6c4ba88f33bde884bd4ee28b6720915c return=null
+upload_wasm status=SUCCESS tx=bfb5d16bb5e1c0872b737db137ca9d041bcdab67025c1264e4a16a8396a8627d return={"0":145,"1":235,"2":150,"3":246,"4":224,"5":49,"6":100,"7":69,"8":199,"9":129,"10":184,"11":26,"12":120,"13":84,"14":93,"15":12,"16":54,"17":53,"18":233,"19":255,"20":126,"21":197,"22":162,"23":191,"24":25,"25":233,"26":180,"27":135,"28":223,"29":56,"30":242,"31":89}
+deploy_contract status=SUCCESS tx=e6379540a5bec5901c309cd2bba3f47d7b0094ab440b3c0af2317335cbc7dace return="CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG"
+contract=CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG
+init status=SUCCESS tx=a310adc3b74b368b088c75f19dbf66cfd582097edeabe725d567cc5af6a720a7 return=null
+create_vault status=SUCCESS tx=8d3b8233967227cbdcc12266fe24ed68885df72083b0d23ceb436138fb86fa48 return=1
+deposit status=SUCCESS tx=2e4a2b4afa9f69428a37d151c7cb98df541ed4addfb07c6e5b4a122d312a1728 return=10000000000000000
+apply status=SUCCESS tx=e0d9580a50919f03b85f843d8aecca34ef328b80e2a16c21aebb2beba531a2d6 return=null
+review status=SUCCESS tx=1a6a96d8d22149f8ce43a134fcd947f2eab847d3a510be94b45e8e8a72a3e18c return=null
+approve status=SUCCESS tx=304eff281948a967afc63c4995f01fce743d8fc4aec4d1e8433e7bebe2e92668 return=1797933462
+activation_time=1797933462
+post_bond status=SUCCESS tx=05a3228994d5b09806ef7fa7386043d73236018fc0975cb306f4382f31db6f02 return=2000000000
+activate_too_early_refused simulation_failed HostError: Error(Contract, #19)
+waiting 303s for approval delay
+activate status=SUCCESS tx=e7fccea5fb8ea85270bd2bcb65f1ffd438ddeec73b8fc48444959e786cf203d2 return=null
+== payment one, instant payout, reserved withdrawal refused, dispute won
+create_order_one status=SUCCESS tx=83d179d6aceec47f1f3eb282f32cbeeb4e9fbf042ab19d7b404e352721344da7 return=1
+pay_one status=SUCCESS tx=dbc83f50467857d75cda263ea1b1ed4eabbd72a838e4184a4be550364292fced return=1
+payment_one=1
+merchant_room_after_pay1 return=900000000
+withdraw_reserved_bond_refused simulation_failed HostError: Error(Contract, #14)
+open_dispute_one status=SUCCESS tx=9e690825c08d5012728fe520ab8edf121c9b2f89c88377e7b1b7fa41179aaa22 return=null
+answer_one status=SUCCESS tx=eb84525b099e11df44432a9c482fa25d8afa8b9b2288e1bb567204ba2735a2e1 return=null
+rule_full_refund status=SUCCESS tx=e8c88f4e757d5a9c2a7ad6f2995e9f0db897e8188bbffe19111551540d119fdd return=null
+buyer_claimable return=1050000000
+buyer_claim status=SUCCESS tx=4c15dc7e5981d71cd609973a173c59dbd90c6db50d8e3a3c70de99ab09f3a9e1 return=1050000000
+arbiter_claim status=SUCCESS tx=21460ffa7a6e14cf98cb2908a87272ba504c651d1785dcc772ac254a0e43d790 return=50000000
+== payment two, false claim costs the deposit
+create_order_two status=SUCCESS tx=88c9867c8003f0b9871f486e127968a06a05b3b15c8cc179ae6b8a8cdf750d35 return=2
+pay_two status=SUCCESS tx=bf8a8418c83e3fc7b05cc66cae6035294c99e7fe73e59460b9b8216de02d16e3 return=2
+payment_two=2
+open_dispute_two status=SUCCESS tx=98999687828fa79668a93fdcb303c6c97b70cb576cc42ac534bfc14884db542c return=null
+answer_two status=SUCCESS tx=0a47b9012f1217882451a4778f4072dc03cde2b712a723fc3a747339a46c5f98 return=null
+rule_no_refund status=SUCCESS tx=7512b5492c87d91350155801a945dcebef089ed31b721d2b7af55d9de673be09 return=null
+arbiter_claim_two status=SUCCESS tx=1d71dfd6da6d484fd81e641c4a7aeacc92ed48db233a323059736976bee24292 return=50000000
+merchant_claim_two status=SUCCESS tx=953caedac586723d54648ca22fc7a6488d686be62dc30f55251261bd1c37762a return=50000000
+== payment three, silent merchant loses
+create_order_three status=SUCCESS tx=d390eebc7cdc34bc346ae46850b020dbeabc628541db2aeb1b75957a1e20463b return=3
+pay_three status=SUCCESS tx=a7cf5a592ca8bc48c2e1fe6909cbbb640e20bdb1d1b3633996fe513c70d1668c return=3
+payment_three=3
+open_dispute_three status=SUCCESS tx=7e77b7856131645895c5337371785fc848495a54fa3e85a20b3f818d53ce4c29 return=null
+waiting 70s for response deadline
+silent_win status=SUCCESS tx=053ea6560184e3382fde73741392972a7333e37eda41d25e168a8b5b5d555077 return=1000000000
+buyer_claim_three status=SUCCESS tx=f4624e8a5124554e3647493460a5f374a068ce140cd22e49a8ede66d03d3486d return=1050000000
+== collusion cap, next payment refused by loss counted limit
+merchant_room_final return=100000000
+create_order_four status=SUCCESS tx=d69f2262fbccce90c4b82e10b67a01f22015e9c707fb8df25b19ade44907c835 return=4
+pay_four_refused simulation_failed HostError: Error(Contract, #15)
+== exit queue and free bond withdrawal
+shares_balance return=10000000000000000
+request_exit status=SUCCESS tx=209650ac267b5dd9d1a8c044098ea37c658161335d2d308f95ac17cbf560b022 return=null
+claim_exit status=SUCCESS tx=48da85b24e62b495ff2945b3e9a58578886b473844a2e89e8aac4f94bddbbaf4 return=4230000000
+withdraw_free_bond status=SUCCESS tx=72d7546cf012017079c3b6bed2ea524687ce754f13a8f80b1f2fbdb8e3cb8f75 return=1050000000
+get_vault return={"manager":"GCITE4U6QG4TRJNQDRPGSYNVV2IILKIBBR4MO4Q4NCDUYPSHCQY4L6GX","profile_hash":{"0":122,"1":218,"2":107,"3":145,"4":144,"5":250,"6":102,"7":76,"8":86,"9":237,"10":202,"11":252,"12":2,"13":128,"14":98,"15":87,"16":213,"17":9,"18":180,"19":98,"20":36,"21":196,"22":59,"23":130,"24":149,"25":138,"26":124,"27":184,"28":242,"29":234,"30":175,"31":134},"queued_shares":"0","reserved":"0","total_assets":"4230000000","total_shares":"5000000000000000"}
+available_cover return=4230000000
+PROOF COMPLETE contract=CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG token=CD3WI2GEOMZNXKYTDBSMV7NTCA2TWHLNRXN3LXE3TS6ETQMYRR7TB4S6 vault=1

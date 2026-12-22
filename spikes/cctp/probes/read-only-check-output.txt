@@ -1,0 +1,102 @@
+{
+  "name": "iris fees Stellar to Base",
+  "url": "https://iris-api-sandbox.circle.com/v2/burn/USDC/fees/27/6",
+  "httpStatus": 200,
+  "body": [
+    {
+      "finalityThreshold": 1000,
+      "minimumFee": 0
+    },
+    {
+      "finalityThreshold": 2000,
+      "minimumFee": 0
+    }
+  ]
+}
+{
+  "name": "iris fees Stellar to Base with forwarding",
+  "url": "https://iris-api-sandbox.circle.com/v2/burn/USDC/fees/27/6?forward=true",
+  "httpStatus": 200,
+  "body": [
+    {
+      "finalityThreshold": 1000,
+      "minimumFee": 0,
+      "forwardFee": {
+        "low": 52304,
+        "med": 52304,
+        "high": 52487
+      }
+    },
+    {
+      "finalityThreshold": 2000,
+      "minimumFee": 0,
+      "forwardFee": {
+        "low": 52304,
+        "med": 52304,
+        "high": 52487
+      }
+    }
+  ]
+}
+{
+  "name": "iris fees Base to Stellar",
+  "url": "https://iris-api-sandbox.circle.com/v2/burn/USDC/fees/6/27",
+  "httpStatus": 200,
+  "body": [
+    {
+      "finalityThreshold": 1000,
+      "minimumFee": 1.3
+    },
+    {
+      "finalityThreshold": 2000,
+      "minimumFee": 0
+    }
+  ]
+}
+{
+  "name": "horizon testnet Circle USDC asset",
+  "url": "https://horizon-testnet.stellar.org/assets?asset_code=USDC&asset_issuer=GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+  "httpStatus": 200,
+  "body": [
+    {
+      "asset_code": "USDC",
+      "asset_issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+      "asset_type": "credit_alphanum4",
+      "flags": {
+        "auth_required": false,
+        "auth_revocable": true,
+        "auth_immutable": false,
+        "auth_clawback_enabled": false
+      }
+    }
+  ]
+}
+{
+  "name": "soroban testnet RPC health",
+  "url": "https://soroban-testnet.stellar.org",
+  "httpStatus": 200,
+  "body": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "status": "healthy",
+      "latestLedger": 6381762,
+      "latestLedgerCloseTime": "1797932467",
+      "oldestLedger": 6260803,
+      "oldestLedgerCloseTime": "1797327668",
+      "ledgerRetentionWindow": 120960
+    }
+  }
+}
+{
+  "name": "soroban testnet latest ledger",
+  "url": "https://soroban-testnet.stellar.org",
+  "httpStatus": 200,
+  "body": {
+    "sequence": 6381762,
+    "protocolVersion": 30,
+    "id": "66a2c56d8dc08b3f58441964c2bc754bd5adb79bb62b4420478b26c69f3a5634"
+  }
+}
+
+Probe summary: 6/6 answered without HTTP error.
