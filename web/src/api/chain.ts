@@ -14,9 +14,11 @@ export const U = 10_000_000n;
 export const toUnits = (v: string | number) => BigInt(Math.round(Number(v) * 1e7));
 export function fmt(v: bigint | number | string): string {
   const n = BigInt(v); const neg = n < 0n; const a = neg ? -n : n;
-  const frac = (a % U).toString().padStart(7, '0').replace(/0+$/, '');
-  return (neg ? '-' : '') + (a / U).toLocaleString('en-US') + (frac ? '.' + frac.padEnd(2, '0') : '.00');
+  const cents = (a + 50_000n) / 100_000n; // round to exactly 2 decimals
+  return (neg && cents ? '-' : '') + (cents / 100n).toLocaleString('en-US') + '.' + (cents % 100n).toString().padStart(2, '0');
 }
+export const fmtNum = (v: string | number) => Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const money = (v: bigint | number | string) => fmt(v) + ' TESTUSD';
 export const short = (a: string) => a && a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
 const addr = (a: string) => S.nativeToScVal(a, { type: 'address' });
 const u64 = (n: number | bigint) => S.nativeToScVal(BigInt(n), { type: 'u64' });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as S from '@stellar/stellar-sdk';
-import { ACCOUNTS, CONTRACT_ID, TERMS, TOKEN_ID, VAULT_ID, arg, balances, explorerContract, explorerTx, fmt, importSecret, operator, provision, read, scanOrders, scanPayments, sha32, short, statusName, toUnits, userKeypair, write } from './api/chain';
+import { ACCOUNTS, CONTRACT_ID, TERMS, TOKEN_ID, VAULT_ID, arg, balances, explorerContract, explorerTx, fmt, fmtNum, importSecret, money, operator, provision, read, scanOrders, scanPayments, sha32, short, statusName, toUnits, userKeypair, write } from './api/chain';
 
 const go = (h: string) => { location.hash = h; };
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -9,6 +9,8 @@ function left(until: number, now: number) {
   const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60, sec = s % 60;
   return d ? `${d}d ${h}h left` : h ? `${h}h ${m}m left` : m ? `${m}m ${sec}s left` : `${sec}s left`;
 }
+const plural = (n: number, w: string) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
+const mins = (sec: number) => sec % 60 === 0 ? plural(sec / 60, 'minute') : sec >= 60 ? `${Math.floor(sec / 60)} min ${sec % 60} sec` : plural(sec, 'second');
 const Card = ({ title, w = '', children }: any) => <section className={`card ${w}`}><h3>{title}</h3>{children}</section>;
 const Line = ({ a, b }: any) => <div className="line"><span className="mute">{a}</span><b>{b}</b></div>;
 
@@ -32,13 +34,14 @@ export default function App() {
     setTimeout(() => dismiss(id), kind === 'err' ? 5000 : 3500);
   }, [dismiss]);
   const [lastTx, setLastTx] = useState('');
+  const [menu, setMenu] = useState(false);
   const [tick, setTick] = useState(0);
   const [now, setNow] = useState(nowS());
   const provisionedFor = useRef('');
   const pub = kp.publicKey();
 
   useEffect(() => {
-    const sync = () => { setRoute(location.hash.slice(1) || 'home'); scrollTo(0, 0); };
+    const sync = () => { setRoute(location.hash.slice(1) || 'home'); setMenu(false); scrollTo(0, 0); };
     addEventListener('hashchange', sync);
     const t = setInterval(() => setNow(nowS()), 1000);
     return () => { removeEventListener('hashchange', sync); clearInterval(t); };
@@ -88,14 +91,17 @@ export default function App() {
     manager: <Manager {...ctx} />, arbiter: <Arbiter {...ctx} />, admin: <Admin {...ctx} />, account: <Account {...ctx} />,
   };
   const tabs = [['home', 'Home'], ['checkout', 'Checkout'], ['purchases', 'Purchases'], ['merchant', 'Merchant'], ['vault', 'Vault'], ['manager', 'Manager'], ['arbiter', 'Arbiter'], ['admin', 'Admin'], ['account', 'Account']];
-  return <div className="app enter" key={page}>
+  return <div className="app enter">
     <nav>
       <button className="logo" onClick={() => go('home')}><span className="mark"><i /><i /><i /><i /></span>Rivelle</button>
-      {tabs.map(([h, l]) => <button key={h} className={`tab${page === h ? ' on' : ''}`} onClick={() => go(h)}>{l}</button>)}
-      <span className="chip" title={pub}>{short(pub)} · {bal ? Number(bal.usd).toLocaleString() : '…'} TESTUSD</span>
+      <div className={`tabs${menu ? ' open' : ''}`}>
+        {tabs.map(([h, l]) => <button key={h} className={`tab${page === h ? ' on' : ''}`} onClick={() => go(h)}>{l}</button>)}
+        <span className="chip navchip" title={pub}>{short(pub)} · {bal ? fmtNum(bal.usd) : '…'} TESTUSD</span>
+      </div>
+      <button className="burger" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? '×' : '☰'}</button>
     </nav>
     {busy && <div className="warn" style={{ margin: '0 22px 14px' }}><span className="spin" style={{ display: 'inline-block', width: 16, height: 16, margin: '0 10px 0 0', verticalAlign: -3 }} />{busy}</div>}
-    {pages[page] || pages.home}
+    <div className="page" key={page}>{pages[page] || pages.home}</div>
     {lastTx && <p style={{ padding: '0 22px 22px' }}><a className="chip" href={explorerTx(lastTx)} target="_blank" rel="noreferrer">View last transaction</a></p>}
     <div className="toasts" aria-live="polite">{toasts.map(t =>
       <div key={t.id} className={`toast ${t.kind}${t.leaving ? ' leaving' : ''}`} role={t.kind === 'err' ? 'alert' : 'status'}>
@@ -133,8 +139,8 @@ function Home(c: any) {
         <button className="btn" onClick={() => go('merchant')}>Sell with Rivelle</button>
         <button className="btn" onClick={() => go('vault')}>Fund the vault</button>
       </div>
-      <small>{data ? `${data.payments.length} payments on chain · ${open} still protected · new payments ${data.paused ? 'paused' : 'running'}` : 'Loading live contract state…'}</small>
-      <div className="float" style={{ left: '3%', bottom: -6, transform: 'rotate(4deg)' }}><b>Cover for 100 TESTUSD</b><div>Merchant bond, 20<p className="bar" style={{ width: '20%', ['--c' as any]: 'var(--pink)' }} /><br />Cover vault, 80<p className="bar" style={{ width: '80%', ['--c' as any]: 'var(--green)' }} /></div></div>
+      <small>{data ? `${plural(data.payments.length, 'payment')} on chain · ${open} still protected · new payments ${data.paused ? 'paused' : 'running'}` : 'Loading live contract state…'}</small>
+      <div className="float" style={{ left: '3%', bottom: -6, transform: 'rotate(4deg)' }}><b>Cover for 100.00 TESTUSD</b><div>Merchant bond, 20.00 TESTUSD<p className="bar" style={{ width: '20%', ['--c' as any]: 'var(--pink)' }} /><br />Cover vault, 80.00 TESTUSD<p className="bar" style={{ width: '80%', ['--c' as any]: 'var(--green)' }} /></div></div>
       <div className="float" style={{ right: '4%', bottom: -6, transform: 'rotate(-4deg)' }}><b>If you dispute</b><div>The merchant answers, then an arbiter decides. A backup arbiter steps in if needed.</div></div>
     </section>
     <section className="sec"><h2>How a purchase stays protected<span>The merchant is paid at once. The cover waits.</span></h2>
@@ -145,11 +151,11 @@ function Home(c: any) {
     <section className="sec"><h2>Live on testnet<span>Read it yourself, no trust needed</span></h2>
       <div className="grid">
         <Card title="Cover vault"><div className="big">{data ? fmt(data.vault.total_assets) : '…'} <small>TESTUSD</small></div>
-          <Line a="Available for cover" b={data ? fmt(data.cover) : '…'} /><Line a="Reserved" b={data ? fmt(data.vault.reserved) : '…'} />
+          <Line a="Available for cover" b={data ? money(data.cover) : '…'} /><Line a="Reserved" b={data ? money(data.vault.reserved) : '…'} />
           <button className="btn full" onClick={() => go('vault')}>Open vault</button></Card>
         <Card title="Contract"><p className="mute" style={{ wordBreak: 'break-all' }}>{CONTRACT_ID}</p>
           <p style={{ marginTop: 14 }}><a className="chip" href={explorerContract} target="_blank" rel="noreferrer">View contract</a></p></Card>
-        <Card title="Your account"><div className="big">{c.bal ? Number(c.bal.usd).toLocaleString() : '…'} <small>TESTUSD</small></div>
+        <Card title="Your account"><div className="big">{c.bal ? fmtNum(c.bal.usd) : '…'} <small>TESTUSD</small></div>
           <Line a="Address" b={short(c.pub)} /><button className="btn full" onClick={() => go('account')}>Open account</button></Card>
       </div></section>
     <section className="cta"><h2>Get paid at once, with buyers covered</h2><p>Apply to the vault, post your bond, create your first order.</p>
@@ -176,15 +182,15 @@ function Checkout(c: any) {
     const r = await c.act('Paying with cover…', () => write(c.kp, 'pay', arg.u64(Number(orderId)), arg.addr(c.pub)));
     if (r?.ret != null) go('purchase/' + String(r.ret));
   }
-  return <main><div className="head"><h2>Checkout</h2><span className="chip">Balance {c.bal ? Number(c.bal.usd).toLocaleString() : '…'} TESTUSD</span></div>
+  return <main><div className="head"><h2>Checkout</h2><span className="chip">Balance {c.bal ? fmtNum(c.bal.usd) : '…'} TESTUSD</span></div>
     <div className="pay">
       <Card title="Pay the seed store">
         <label className="f">Amount (TESTUSD)<input type="number" value={amount} onChange={e => setAmount(e.target.value)} /></label>
         <Line a="Merchant" b={short(ACCOUNTS.seedMerchant)} />
-        <Line a="Dispute window" b={merchant ? `${Number(merchant.dispute_window)} seconds after payment` : '…'} />
+        <Line a="Dispute window" b={merchant ? `${mins(Number(merchant.dispute_window))} after payment` : '…'} />
         <Line a="Arbiter" b={merchant ? short(merchant.arbiter) : '…'} />
         <Line a="Backup arbiter" b={merchant ? short(merchant.backup_arbiter) : '…'} />
-        <Line a="Cover available" b={cover != null ? fmt(cover) + ' TESTUSD' : '…'} />
+        <Line a="Cover available" b={cover != null ? money(cover) : '…'} />
         <button className="btn blue full" disabled={!!c.busy} onClick={createAndPay}>Create order</button>
       </Card>
       <Card title="Pay an order">
@@ -196,7 +202,7 @@ function Checkout(c: any) {
           <Line a="Status" b={Number(order.payment_id) ? 'Paid, payment ' + order.payment_id : 'Unpaid'} />
           {Number(order.payment_id)
             ? <button className="btn blue full" onClick={() => go('purchase/' + order.payment_id)}>View purchase</button>
-            : <button className="btn blue full" disabled={!!c.busy} onClick={pay}>Pay {fmt(order.amount)} TESTUSD</button>}
+            : <button className="btn blue full" disabled={!!c.busy} onClick={pay}>Pay {money(order.amount)}</button>}
         </> : <p className="mute">Create an order, or paste an order ID from a merchant payment link. Paying reserves full refund cover in the same transaction.</p>}
       </Card>
     </div></main>;
@@ -206,8 +212,8 @@ function Purchases(c: any) {
   const { data, err } = useLive(() => scanPayments(), [c.tick]);
   const mine = data?.filter(p => p.value.buyer === c.pub || p.value.merchant === c.pub) || [];
   const rows = (list: any[]) => list.length ? <div className="scroll"><table><thead><tr><th>Payment</th><th>Amount</th><th>Status</th><th>Buyer</th><th>Merchant</th><th /></tr></thead>
-    <tbody>{list.map(p => <tr key={p.id} className="tr" onClick={() => go('purchase/' + p.id)}><td>#{p.id}</td><td>{fmt(p.value.amount)}</td>
-      <td><span className="st">{statusName(p.value.status)}</span></td><td>{short(p.value.buyer)}</td><td>{short(p.value.merchant)}</td><td>Open</td></tr>)}</tbody></table></div>
+    <tbody>{list.map(p => <tr key={p.id} className="tr" onClick={() => go('purchase/' + p.id)}><td data-label="Payment">#{p.id}</td><td data-label="Amount">{money(p.value.amount)}</td>
+      <td data-label="Status"><span className="st">{statusName(p.value.status)}</span></td><td data-label="Buyer">{short(p.value.buyer)}</td><td data-label="Merchant">{short(p.value.merchant)}</td><td data-label="">{'Open ›'}</td></tr>)}</tbody></table></div>
     : <p className="mute">Nothing here yet.</p>;
   return <main><div className="head"><h2>Purchases</h2><button className="btn blue" onClick={() => go('checkout')}>New payment</button></div>
     <div className="grid">
@@ -233,18 +239,18 @@ function Purchase(c: any) {
       <Card title="Payment" w="w8">
         <div className="big">{fmt(p.amount)} <small>TESTUSD</small></div>
         <Line a="Buyer" b={short(p.buyer) + (isBuyer ? ' (you)' : '')} /><Line a="Merchant" b={short(p.merchant) + (isMerchant ? ' (you)' : '')} />
-        <Line a="Bond reserved" b={fmt(p.bond_reserved)} /><Line a="Vault reserved" b={fmt(p.vault_reserved)} />
-        <Line a="Fee paid" b={fmt(p.fee_paid)} /><Line a="Refunded so far" b={fmt(p.voluntary_refunded)} />
+        <Line a="Bond reserved" b={money(p.bond_reserved)} /><Line a="Vault reserved" b={money(p.vault_reserved)} />
+        <Line a="Fee paid" b={money(p.fee_paid)} /><Line a="Refunded so far" b={money(p.voluntary_refunded)} />
         <Line a="Dispute deadline" b={`${new Date(Number(p.dispute_deadline) * 1000).toLocaleTimeString()} (${left(Number(p.dispute_deadline), c.now)})`} />
         {Number(p.response_deadline) > 0 && <Line a="Merchant must answer" b={left(Number(p.response_deadline), c.now)} />}
         {Number(p.ruling_deadline) > 0 && <Line a="Arbiter must rule" b={left(Number(p.ruling_deadline), c.now)} />}
         {Number(p.backup_deadline) > 0 && <Line a="Backup arbiter until" b={left(Number(p.backup_deadline), c.now)} />}
-        <Line a="Dispute deposit" b={fmt(p.deposit_amount)} />
+        <Line a="Dispute deposit" b={money(p.deposit_amount)} />
       </Card>
       <Card title="Actions">
         <label className="f">Evidence note<input value={evidence} onChange={e => setEvidence(e.target.value)} placeholder="What happened" /></label>
         {status === 'Open' && isBuyer && <button className="btn blue full" disabled={!!c.busy} onClick={async () =>
-          c.act('Opening dispute…', async () => write(c.kp, 'open_dispute', arg.u64(c.id), arg.addr(c.pub), await sha32(evidence || 'dispute-' + c.id)))}>Open dispute, deposit {fmt(p.deposit_amount)}</button>}
+          c.act('Opening dispute…', async () => write(c.kp, 'open_dispute', arg.u64(c.id), arg.addr(c.pub), await sha32(evidence || 'dispute-' + c.id)))}>Open dispute, deposit {money(p.deposit_amount)}</button>}
         {status === 'Open' && merchantSigner && <>
           <label className="f">Voluntary refund (TESTUSD)<input type="number" value={award} onChange={e => setAward(e.target.value)} placeholder={fmt(p.amount)} /></label>
           <button className="btn full" disabled={!!c.busy} onClick={() => c.act('Refunding…', () =>
@@ -262,9 +268,9 @@ function Purchase(c: any) {
             c.act('Claiming lapsed…', () => write(c.kp, 'claim_lapsed', arg.u64(c.id)))}>Claim lapsed</button>}</>}
         {status === 'Open' && c.now > Number(p.dispute_deadline) && <button className="btn blue full" disabled={!!c.busy} onClick={() =>
           c.act('Closing payment…', () => write(c.kp, 'close_expired', arg.u64(c.id)))}>Close, release cover</button>}
-        <Line a="Claimable by you" b={claimable != null ? fmt(claimable) + ' TESTUSD' : '…'} />
+        <Line a="Claimable by you" b={claimable != null ? money(claimable) : '…'} />
         {claimable != null && claimable > 0n && <button className="btn blue full" disabled={!!c.busy} onClick={() =>
-          c.act('Claiming…', () => write(c.kp, 'claim', arg.addr(c.pub)))}>Claim {fmt(claimable)} TESTUSD</button>}
+          c.act('Claiming…', () => write(c.kp, 'claim', arg.addr(c.pub)))}>Claim {money(claimable)}</button>}
         {!isBuyer && !merchantSigner && status === 'Open' && <p className="mute">You are watching this purchase. Buyer and merchant actions appear for their accounts.</p>}
       </Card>
     </div></main>;
@@ -290,11 +296,11 @@ function Merchant(c: any) {
       {!m || status === 'None' || status === 'Rejected' ? <Card title="Apply to Harbor Vault" w="w8">
         <label className="f">Requested limit (TESTUSD)<input type="number" value={limit} onChange={e => setLimit(e.target.value)} /></label>
         <label className="f">Bond you will post<input type="number" value={bond} onChange={e => setBond(e.target.value)} /></label>
-        <p className="mute">Terms: 20% bond per payment, 2% fee, {TERMS.disputeWindow}s dispute window. Approval waits {TERMS.disputeWindow + TERMS.responseSecs + 2 * TERMS.rulingSecs}s before activation so depositors can exit first.</p>
+        <p className="mute">Terms: 20% bond per payment, 2% fee, {mins(TERMS.disputeWindow)} dispute window. Approval waits {mins(TERMS.disputeWindow + TERMS.responseSecs + 2 * TERMS.rulingSecs)} before activation so depositors can exit first.</p>
         <button className="btn blue full" disabled={!!c.busy} onClick={apply}>Apply, manager reviews and approves</button>
       </Card> : <Card title="Your merchant record" w="w8">
-        <Line a="Status" b={status} /><Line a="Limit" b={fmt(m.limit)} /><Line a="Free bond" b={fmt(m.free_bond)} />
-        <Line a="Room left" b={room != null ? fmt(room) : '…'} /><Line a="Losses counted" b={fmt(m.cumulative_losses)} />
+        <Line a="Status" b={status} /><Line a="Limit" b={money(m.limit)} /><Line a="Free bond" b={money(m.free_bond)} />
+        <Line a="Room left" b={room != null ? money(room) : '…'} /><Line a="Losses counted" b={money(m.cumulative_losses)} />
         <Line a="Activation time" b={Number(m.activation_time) ? `${new Date(Number(m.activation_time) * 1000).toLocaleTimeString()} (${left(Number(m.activation_time), c.now)})` : '—'} />
         <label className="f">Bond amount<input type="number" value={bond} onChange={e => setBond(e.target.value)} /></label>
         <div className="row" style={{ justifyContent: 'flex-start' }}>
@@ -313,9 +319,9 @@ function Merchant(c: any) {
         }}>{status === 'Active' ? 'Create payment link' : 'Activate first to create orders'}</button>
       </Card>
       <Card title="Your orders" w="w12">{mine.length ? <div className="scroll"><table><thead><tr><th>Order</th><th>Amount</th><th>Expires</th><th>Status</th><th /></tr></thead>
-        <tbody>{mine.map(o => <tr key={o.id}><td>#{o.id}</td><td>{fmt(o.value.amount)}</td><td>{left(Number(o.value.expiry), c.now)}</td>
-          <td>{Number(o.value.payment_id) ? 'Paid' : 'Unpaid'}</td>
-          <td><button className="chip" onClick={() => { navigator.clipboard?.writeText(location.origin + location.pathname + '#checkout/' + o.id); c.notify('Payment link copied', 'info'); }}>Copy link</button></td></tr>)}</tbody></table></div>
+        <tbody>{mine.map(o => <tr key={o.id}><td data-label="Order">#{o.id}</td><td data-label="Amount">{money(o.value.amount)}</td><td data-label="Expires">{left(Number(o.value.expiry), c.now)}</td>
+          <td data-label="Status">{Number(o.value.payment_id) ? 'Paid' : 'Unpaid'}</td>
+          <td data-label="Link"><button className="chip" onClick={() => { navigator.clipboard?.writeText(location.origin + location.pathname + '#checkout/' + o.id); c.notify('Payment link copied', 'info'); }}>Copy link</button></td></tr>)}</tbody></table></div>
         : <p className="mute">No orders yet.</p>}</Card>
     </div></main>;
 }
@@ -333,14 +339,14 @@ function Vault(c: any) {
     <div className="grid">
       <Card title="Cover vault" w="w8">
         <div className="big">{data ? fmt(data.cover) : '…'} <small>TESTUSD available for cover</small></div>
-        <Line a="Vault total" b={data ? fmt(data.vault.total_assets) : '…'} /><Line a="Reserved" b={data ? fmt(data.vault.reserved) : '…'} />
+        <Line a="Vault total" b={data ? money(data.vault.total_assets) : '…'} /><Line a="Reserved" b={data ? money(data.vault.reserved) : '…'} />
         <Line a="Total shares" b={data ? fmt(data.vault.total_shares) : '…'} /><Line a="Queued shares" b={data ? fmt(data.vault.queued_shares) : '…'} />
         {err && <p className="mute">{err}</p>}
       </Card>
       <Card title="Your position">
         <Line a="Your shares" b={data ? fmt(data.shares) : '…'} /><Line a="Queued to exit" b={data ? fmt(data.queued) : '…'} />
-        <Line a="Claimable" b={data ? fmt(data.claimable) : '…'} />
-        {data && data.claimable > 0n && <button className="btn blue full" disabled={!!c.busy} onClick={() => c.act('Claiming…', () => write(c.kp, 'claim', arg.addr(c.pub)))}>Claim {fmt(data.claimable)}</button>}
+        <Line a="Claimable" b={data ? money(data.claimable) : '…'} />
+        {data && data.claimable > 0n && <button className="btn blue full" disabled={!!c.busy} onClick={() => c.act('Claiming…', () => write(c.kp, 'claim', arg.addr(c.pub)))}>Claim {money(data.claimable)}</button>}
         {data && data.queued > 0n && <button className="btn full" disabled={!!c.busy} onClick={() => c.act('Claiming exit…', () => write(c.kp, 'claim_exit', arg.u64(VAULT_ID), arg.addr(c.pub)))}>Claim exit</button>}
       </Card>
       <Card title="Deposit">
@@ -370,10 +376,10 @@ function Manager(c: any) {
   return <main><div className="head"><h2>Vault manager</h2><span className="chip">{short(ACCOUNTS.manager)}</span></div>
     <div className="grid"><Card title="Merchants" w="w12">
       {data ? data.length ? <div className="scroll"><table><thead><tr><th>Merchant</th><th>Status</th><th>Limit</th><th>Free bond</th><th>Losses</th><th>New limit</th><th /></tr></thead>
-        <tbody>{data.map(({ a, m }) => <tr key={a}><td>{short(a)}{a === c.pub ? ' (you)' : ''}</td><td><span className="st">{statusName(m.status)}</span></td>
-          <td>{fmt(m.limit)}</td><td>{fmt(m.free_bond)}</td><td>{fmt(m.cumulative_losses)}</td>
-          <td><input style={{ width: 110 }} type="number" value={limit} onChange={e => setLimit(e.target.value)} /></td>
-          <td><div className="row" style={{ justifyContent: 'flex-start', flexWrap: 'nowrap' }}>
+        <tbody>{data.map(({ a, m }) => <tr key={a}><td data-label="Merchant">{short(a)}{a === c.pub ? ' (you)' : ''}</td><td data-label="Status"><span className="st">{statusName(m.status)}</span></td>
+          <td data-label="Limit">{money(m.limit)}</td><td data-label="Free bond">{money(m.free_bond)}</td><td data-label="Losses">{money(m.cumulative_losses)}</td>
+          <td data-label="New limit (TESTUSD)"><input style={{ width: 110 }} type="number" value={limit} onChange={e => setLimit(e.target.value)} /></td>
+          <td data-label="Actions"><div className="row" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
             {statusName(m.status) === 'Active'
               ? <button className="chip" disabled={!!c.busy} onClick={() => c.act('Suspending…', () => write(operator('manager'), 'suspend_merchant', arg.u64(VAULT_ID), arg.addr(ACCOUNTS.manager), arg.addr(a)))}>Suspend</button>
               : <button className="chip" disabled={!!c.busy} onClick={() => c.act('Resuming…', () => write(operator('manager'), 'resume_merchant', arg.u64(VAULT_ID), arg.addr(ACCOUNTS.manager), arg.addr(a)))}>Resume</button>}
@@ -390,9 +396,9 @@ function Arbiter(c: any) {
   return <main><div className="head"><h2>Arbiter</h2><span className="chip">{short(ACCOUNTS.arbiter)} · backup {short(ACCOUNTS.backup)}</span></div>
     <div className="grid"><Card title="Cases waiting" w="w12">
       {data ? open.length ? <div className="scroll"><table><thead><tr><th>Payment</th><th>Amount</th><th>Status</th><th>Deadline</th><th /></tr></thead>
-        <tbody>{open.map(p => <tr key={p.id} className="tr" onClick={() => go('purchase/' + p.id)}><td>#{p.id}</td><td>{fmt(p.value.amount)}</td>
-          <td><span className="st">{statusName(p.value.status)}</span></td>
-          <td>{left(Number(statusName(p.value.status) === 'Disputed' ? p.value.response_deadline : p.value.ruling_deadline), c.now)}</td><td>Open case</td></tr>)}</tbody></table></div>
+        <tbody>{open.map(p => <tr key={p.id} className="tr" onClick={() => go('purchase/' + p.id)}><td data-label="Payment">#{p.id}</td><td data-label="Amount">{money(p.value.amount)}</td>
+          <td data-label="Status"><span className="st">{statusName(p.value.status)}</span></td>
+          <td data-label="Deadline">{left(Number(statusName(p.value.status) === 'Disputed' ? p.value.response_deadline : p.value.ruling_deadline), c.now)}</td><td data-label="">{'Open case ›'}</td></tr>)}</tbody></table></div>
         : <p className="mute">No open disputes. Pay for something and dispute it to see a case here.</p> : <p className="mute">Reading cases from chain…</p>}
     </Card></div></main>;
 }
@@ -426,12 +432,12 @@ function Account(c: any) {
   return <main><div className="head"><h2>Account</h2><span className="chip">Stellar testnet</span></div>
     <div className="grid">
       <Card title="Your testnet account" w="w8">
-        <div className="big">{c.bal ? Number(c.bal.usd).toLocaleString() : '…'} <small>TESTUSD</small></div>
-        <Line a="Address" b={short(c.pub)} /><Line a="XLM for fees" b={c.bal?.xlm || '…'} />
-        <Line a="Claimable" b={claimable != null ? fmt(claimable) : '…'} />
+        <div className="big">{c.bal ? fmtNum(c.bal.usd) : '…'} <small>TESTUSD</small></div>
+        <Line a="Address" b={short(c.pub)} /><Line a="XLM for fees" b={c.bal ? fmtNum(c.bal.xlm) + ' XLM' : '…'} />
+        <Line a="Claimable" b={claimable != null ? money(claimable) : '…'} />
         <div className="row" style={{ justifyContent: 'flex-start', marginTop: 16 }}>
           <button className="btn blue" disabled={!!c.busy} onClick={() => c.act('Topping up…', async () => { await provision(c.kp, () => {}); })}>Top up from faucet</button>
-          {claimable != null && claimable > 0n && <button className="btn" disabled={!!c.busy} onClick={() => c.act('Claiming…', () => write(c.kp, 'claim', arg.addr(c.pub)))}>Claim {fmt(claimable)}</button>}
+          {claimable != null && claimable > 0n && <button className="btn" disabled={!!c.busy} onClick={() => c.act('Claiming…', () => write(c.kp, 'claim', arg.addr(c.pub)))}>Claim {money(claimable)}</button>}
           <button className="chip" onClick={() => { navigator.clipboard?.writeText(c.pub); c.notify('Address copied', 'info'); }}>Copy address</button>
         </div>
       </Card>

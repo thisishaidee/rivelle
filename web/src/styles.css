@@ -236,3 +236,43 @@ tr{transition:background .2s}
 @keyframes tshrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @media(max-width:700px){.toasts{bottom:calc(14px + env(safe-area-inset-bottom,0px))}.toast{border-radius:14px;padding:13px 10px 15px 14px}}
 @media(prefers-reduced-motion:reduce){.toast,.toast.leaving{animation:none}.tbar{display:none}}
+
+/* Haidee brief: nav, tables, figures, spacing — one theme via vars */
+nav{flex-wrap:nowrap;position:relative;z-index:20}
+.tabs{display:flex;align-items:center;gap:4px;margin-left:auto;min-width:0}
+.tab{padding:8px 11px;font-size:13.5px;white-space:nowrap}
+.tab:hover{background:var(--card);color:var(--ink)}
+.tab.on,.tab.on:hover{background:var(--ink);color:var(--app)}
+.navchip{white-space:nowrap;font-size:12.5px;margin-left:6px}
+.burger{display:none;width:42px;height:42px;border-radius:11px;background:var(--card);color:var(--ink);font-size:20px;place-items:center;flex:none;margin-left:auto}
+.page{animation:up .45s cubic-bezier(.22,1,.36,1) both}
+.enter nav>*{animation:none}
+@media(max-width:1240px){.tab{padding:7px 8px;font-size:13px}.logo{font-size:19px}.navchip{font-size:12px;padding:7px 9px}}
+@media(max-width:900px){
+ nav{overflow:visible;padding:14px 16px}
+ .burger{display:grid}
+ .tabs{display:none;position:absolute;top:calc(100% - 4px);left:12px;right:12px;flex-direction:column;align-items:stretch;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 24px 48px #0003}
+ .tabs.open{display:flex;animation:toastin .25s cubic-bezier(.34,1.4,.64,1) both}
+ .tabs .tab{text-align:left;padding:12px 14px;font-size:15px;border-radius:11px}
+ .tabs .navchip{margin:6px 0 0;text-align:center;background:var(--app)}
+}
+/* mobile tables as cards, no clipping */
+@media(max-width:700px){
+ .scroll{overflow:visible}
+ table,tbody,tr,td{display:block;width:100%}
+ thead{display:none}
+ tr{background:var(--app);border:1px solid var(--line);border-radius:14px;padding:8px 14px;margin-bottom:10px}
+ td{border-top:0;padding:7px 0;display:flex;justify-content:space-between;align-items:center;gap:14px;text-align:right;white-space:normal;overflow-wrap:anywhere}
+ td+td{border-top:1px solid var(--line)}
+ td::before{content:attr(data-label);color:var(--mute);font-size:12px;text-align:left;flex:none}
+ td[data-label=""]::before{content:none}
+ td[data-label=""]{justify-content:flex-end;color:var(--blue);font-weight:500}
+ td input{width:130px!important}
+}
+/* tighter footer / empty space */
+.sec{padding:52px 28px}
+footer{gap:20px;padding:34px 28px 22px}
+footer .end{padding-top:12px}
+.cta{padding:44px 24px}
+@media(min-width:1100px){.sec{padding:60px 48px}footer{padding:40px 48px 24px}.cta{padding:52px 32px}nav{padding:16px 28px}}
+@media(max-width:700px){.sec{padding:40px 20px}footer{gap:14px;padding:30px 22px 20px}}
