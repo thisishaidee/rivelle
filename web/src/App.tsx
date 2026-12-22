@@ -17,11 +17,24 @@ export default function App() {
   const [kp, setKp] = useState<S.Keypair>(() => userKeypair());
   const [bal, setBal] = useState<{ xlm: string; usd: string } | null>(null);
   const [busy, setBusy] = useState('');
-  const [toast, setToast] = useState('');
+  type Toast = { id: number; msg: string; kind: 'ok' | 'err' | 'info'; leaving?: boolean };
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const toastId = useRef(0);
+  const dismiss = useCallback((id: number) => {
+    setToasts(prev => prev.map(t => t.id === id ? { ...t, leaving: true } : t));
+    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 260);
+  }, []);
+  const notify = useCallback((msg: string, kind: Toast['kind'] = 'ok') => {
+    const id = ++toastId.current;
+    setToasts(prev => prev.some(t => t.msg === msg && !t.leaving)
+      ? prev
+      : [...prev.filter(x => !x.leaving), { id, msg, kind }].slice(-3));
+    setTimeout(() => dismiss(id), kind === 'err' ? 5000 : 3500);
+  }, [dismiss]);
   const [lastTx, setLastTx] = useState('');
   const [tick, setTick] = useState(0);
   const [now, setNow] = useState(nowS());
-  const provisioned = useRef(false);
+  const provisionedFor = useRef('');
   const pub = kp.publicKey();
 
   useEffect(() => {
@@ -40,32 +53,34 @@ export default function App() {
   const refreshBal = useCallback(async () => setBal(await balances(pub)), [pub]);
   useEffect(() => { refreshBal().catch(() => {}); }, [refreshBal, tick]);
   useEffect(() => {
-    if (provisioned.current) return; provisioned.current = true;
+    if (provisionedFor.current === pub) return; provisionedFor.current = pub;
     (async () => {
-      const b = await balances(pub);
-      if (Number(b.xlm) < 5 || Number(b.usd) < 100) {
-        setBusy('Setting up your testnet account…');
-        try { setBal(await provision(kp, setBusy)); setToast('Account funded with testnet TESTUSD'); }
-        catch (e: any) { setToast('Setup needs a retry: ' + e.message); }
-        setBusy(''); setTick(t => t + 1);
-      }
+      try {
+        const b = await balances(pub);
+        if (Number(b.xlm) < 5 || Number(b.usd) < 100) {
+          setBusy('Setting up your testnet account…');
+          setBal(await provision(kp, setBusy));
+          setTick(t => t + 1);
+        }
+      } catch (e: any) { notify('Account setup needs a retry: ' + e.message, 'err'); }
+      finally { setBusy(''); }
     })();
-  }, [kp, pub]);
+  }, [kp, pub, notify]);
 
   async function act(label: string, fn: () => Promise<{ hash: string; ret: unknown } | void>) {
     setBusy(label);
     try {
       const r = await fn();
       if (r?.hash) setLastTx(r.hash);
-      setToast(label.replace(/…$/, '') + ' done');
+      notify(label.replace(/…$/, '') + ' done');
       setTick(t => t + 1); await refreshBal();
       return r;
     } catch (e: any) {
       const m = String(e?.message || e);
-      setToast(m.includes('Error(Contract') ? 'Contract refused: ' + (m.match(/Error\(Contract, #(\d+)\)/)?.[0] || m.slice(0, 120)) : m.slice(0, 160));
+      notify(m.includes('Error(Contract') ? 'Contract refused: ' + (m.match(/Error\(Contract, #(\d+)\)/)?.[0] || m.slice(0, 120)) : m.slice(0, 160), 'err');
     } finally { setBusy(''); }
   }
-  const ctx = { kp, pub, bal, busy, act, now, tick, setKp, refreshBal };
+  const ctx = { kp, pub, bal, busy, act, now, tick, setKp, refreshBal, notify };
   const [page, param] = route.split('/');
   const pages: Record<string, any> = {
     home: <Home {...ctx} />, checkout: <Checkout {...ctx} orderId={param} />, purchases: <Purchases {...ctx} />,
@@ -82,7 +97,11 @@ export default function App() {
     {busy && <div className="warn" style={{ margin: '0 22px 14px' }}><span className="spin" style={{ display: 'inline-block', width: 16, height: 16, margin: '0 10px 0 0', verticalAlign: -3 }} />{busy}</div>}
     {pages[page] || pages.home}
     {lastTx && <p style={{ padding: '0 22px 22px' }}><a className="chip" href={explorerTx(lastTx)} target="_blank" rel="noreferrer">View last transaction</a></p>}
-    {toast && <div id="toast" role="status" style={{ display: 'block' }} onClick={() => setToast('')}>{toast}</div>}
+    <div className="toasts" aria-live="polite">{toasts.map(t =>
+      <div key={t.id} className={`toast ${t.kind}${t.leaving ? ' leaving' : ''}`} role={t.kind === 'err' ? 'alert' : 'status'}>
+        <span className="tmark"><i /><i /><i /><i /></span><span className="tmsg">{t.msg}</span>
+        <button className="tclose" aria-label="Dismiss" onClick={() => dismiss(t.id)}>×</button><span className="tbar" />
+      </div>)}</div>
   </div>;
 }
 
@@ -296,7 +315,7 @@ function Merchant(c: any) {
       <Card title="Your orders" w="w12">{mine.length ? <div className="scroll"><table><thead><tr><th>Order</th><th>Amount</th><th>Expires</th><th>Status</th><th /></tr></thead>
         <tbody>{mine.map(o => <tr key={o.id}><td>#{o.id}</td><td>{fmt(o.value.amount)}</td><td>{left(Number(o.value.expiry), c.now)}</td>
           <td>{Number(o.value.payment_id) ? 'Paid' : 'Unpaid'}</td>
-          <td><button className="chip" onClick={() => { navigator.clipboard?.writeText(location.origin + location.pathname + '#checkout/' + o.id); }}>Copy link</button></td></tr>)}</tbody></table></div>
+          <td><button className="chip" onClick={() => { navigator.clipboard?.writeText(location.origin + location.pathname + '#checkout/' + o.id); c.notify('Payment link copied', 'info'); }}>Copy link</button></td></tr>)}</tbody></table></div>
         : <p className="mute">No orders yet.</p>}</Card>
     </div></main>;
 }
@@ -413,7 +432,7 @@ function Account(c: any) {
         <div className="row" style={{ justifyContent: 'flex-start', marginTop: 16 }}>
           <button className="btn blue" disabled={!!c.busy} onClick={() => c.act('Topping up…', async () => { await provision(c.kp, () => {}); })}>Top up from faucet</button>
           {claimable != null && claimable > 0n && <button className="btn" disabled={!!c.busy} onClick={() => c.act('Claiming…', () => write(c.kp, 'claim', arg.addr(c.pub)))}>Claim {fmt(claimable)}</button>}
-          <button className="chip" onClick={() => navigator.clipboard?.writeText(c.pub)}>Copy address</button>
+          <button className="chip" onClick={() => { navigator.clipboard?.writeText(c.pub); c.notify('Address copied', 'info'); }}>Copy address</button>
         </div>
       </Card>
       <Card title="Key">
@@ -421,7 +440,7 @@ function Account(c: any) {
         <button className="btn full" onClick={() => setShow(!show)}>{show ? 'Hide secret' : 'Show secret'}</button>
         {show && <pre style={{ marginTop: 12 }}>{c.kp.secret()}</pre>}
         <label className="f" style={{ marginTop: 16 }}>Import secret<input value={secret} onChange={e => setSecret(e.target.value)} placeholder="S…" /></label>
-        <button className="btn full" onClick={() => { try { c.setKp(importSecret(secret)); setSecret(''); } catch { alert('That secret is not valid'); } }}>Import</button>
+        <button className="btn full" onClick={() => { try { c.setKp(importSecret(secret)); setSecret(''); } catch { c.notify('That secret is not valid', 'err'); } }}>Import</button>
       </Card>
     </div></main>;
 }

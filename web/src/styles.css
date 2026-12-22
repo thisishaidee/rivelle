@@ -214,3 +214,25 @@ tr{transition:background .2s}
  .card.w8,.card.w12{grid-column:span 12}
  .hero{min-height:640px}
 }
+
+/* toasts */
+.toasts{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:50;display:flex;flex-direction:column;align-items:center;gap:10px;width:min(430px,calc(100vw - 28px));pointer-events:none}
+.toast{pointer-events:auto;position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;width:100%;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:14px 12px 16px 16px;box-shadow:0 22px 48px #0003,inset 0 -3px 8px #0000000d;font-size:14px;line-height:1.4;animation:toastin .38s cubic-bezier(.34,1.4,.64,1) both}
+.toast.leaving{animation:toastout .26s ease both}
+@keyframes toastin{from{opacity:0;translate:0 18px;scale:.96}}
+@keyframes toastout{to{opacity:0;translate:0 12px;scale:.97}}
+.tmark{display:grid;grid-template-columns:7px 7px;gap:3px;flex:none}
+.tmark i{width:7px;height:7px;border-radius:9px;background:var(--ink)}
+.toast.ok .tmark i:first-child{background:var(--green)}
+.toast.err .tmark i:first-child{background:var(--pink)}
+.toast.info .tmark i:first-child{background:var(--blue)}
+.tmsg{flex:1;min-width:0;overflow-wrap:anywhere}
+.tclose{flex:none;width:30px;height:30px;border-radius:9px;background:var(--app);color:var(--mute);font-size:18px;line-height:1;display:grid;place-items:center;transition:transform .15s,color .15s}
+.tclose:hover{color:var(--ink);transform:scale(1.08)}
+.tclose:active{transform:scale(.92)}
+.tbar{position:absolute;left:0;bottom:0;height:3px;width:100%;transform-origin:left;background:var(--green);animation:tshrink 3.5s linear both}
+.toast.err .tbar{background:var(--pink);animation-duration:5s}
+.toast.info .tbar{background:var(--blue)}
+@keyframes tshrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media(max-width:700px){.toasts{bottom:calc(14px + env(safe-area-inset-bottom,0px))}.toast{border-radius:14px;padding:13px 10px 15px 14px}}
+@media(prefers-reduced-motion:reduce){.toast,.toast.leaving{animation:none}.tbar{display:none}}
