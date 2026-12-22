@@ -11,7 +11,7 @@ Sharing note: contributor is connected on Muse as Shay xn, Muse name shay. Shay 
 3. Run the three test suites before changing code: web engine, CCTP spike, contracts.
 4. Claim a task below by putting your name beside it in this file.
 5. Keep secrets out of the repo. Testnet keys live in ignored local folders only.
-6. No public deploy and no submission without Haidee separate approval.
+6. Live app: https://rivelle-live.vercel.app/ (accepted, keep it live). No submission without Haidee separate approval.
 
 ## Task split
 
@@ -20,8 +20,8 @@ Contract core, contracts/:
 - Owner: open for the contributor to claim, or Haidee to assign.
 
 Web app, web/:
-- Phone first frontend, checkout payment link, merchant page, manager page, proof runner. Status: screens polished, live contract reads and 42 proof links wired, placeholder figures remain on some screens.
-- Next: signing/passkey decision and write wiring, then remaining placeholder figures.
+- Phone first frontend, checkout payment link, merchant page, manager page, proof runner. Status: live at https://rivelle-live.vercel.app/, wired end to end to contract CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7 with live reads and signed writes, no placeholder figures. Browser accounts sign with testnet keypairs in local storage; passkey checkout is roadmap.
+- Next: phone test fixes and submission packet. Passkey and CCTP stay roadmap.
 - Owner: contributor, Shay xn.
 
 CCTP and passkey, spikes/ and docs/cctp-passkey-notes.md:
@@ -58,7 +58,7 @@ Testnet accounts are listed by public address in docs/testnet-accounts.md. Frien
 ## Working agreements
 
 - Thin fonts, generous spacing, no dashes or hyphens in visible copy where possible.
-- Say what is real, simulated and missing in every update.
+- Say what is real and what is roadmap in every update.
 - Money rules live in contract code, never in prompts or front end checks alone.
 - Retry on a cross chain send may resume attestation or mint only. It must never burn twice.
 - Blend stays dropped unless the same USDC asset is confirmed on testnet.

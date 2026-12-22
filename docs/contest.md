@@ -23,4 +23,4 @@ Plan against the weights:
 - Market fit: online sellers to strangers, their buyers, and underwriters who earn fees for backing sellers.
 - Code quality: deterministic accounting in contract code, invariant tests, honest limits in the README.
 
-Limits for this build: testnet only, no real money, no public deploy, no submission without Haidee separate approval. Product name Rivelle is locked by Haidee.
+Limits for this build: testnet only, no real money, no submission without Haidee separate approval. Live app: https://rivelle-live.vercel.app/ wired to contract CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7. Product name Rivelle is locked by Haidee.

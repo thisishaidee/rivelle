@@ -51,7 +51,7 @@ A stablecoin payment is final. That suits the seller and leaves the buyer expose
 
 Every open payment carries its own cover. Part is the merchant bond and the rest comes from an underwriting vault. A winning dispute pays from the bond first and the vault second. The merchant limit counts vault losses, so a colluding merchant and buyer can drain at most the limit the manager approved. Reserved money cannot be withdrawn or invested. Purchase terms are copied into the payment record, so later term changes never alter an open purchase.
 
-Merchants apply to a vault, the manager reviews, approval waits through a delay so depositors can exit, and cover starts only after activation, bond posting and available room. Buyers can pay in from another chain through Circle CCTP, and free or claimable money can be sent out to another chain the same way. Reserved cover can never leave.
+Merchants apply to a vault, the manager reviews, approval waits through a delay so depositors can exit, and cover starts only after activation, bond posting and available room. On the roadmap, buyers will be able to pay in from another chain through Circle CCTP, and free or claimable money will be able to be sent out to another chain the same way. Reserved cover can never leave.
 
 ## What is real, simulated and missing
 
