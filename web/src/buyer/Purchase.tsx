@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { PROOF, fetchTxStatus } from '../api/client';
+import { PROOF, fetchTxStatus, formatUnits, readPayment, shortAddress, type Payment } from '../api/client';
 import { Card, Line, Timeline, Sign, TxLink, go, timeLeft } from './ui';
 export function Detail() {
   const [proof, setProof] = useState<'loading' | 'confirmed' | 'failed' | 'error'>('loading');
-  useEffect(() => { let live = true; fetchTxStatus(PROOF.payment).then(s => live && setProof(s)).catch(() => live && setProof('error')); return () => { live = false; }; }, []);
+  const [pay, setPay] = useState<Payment | null>(null); const [payErr, setPayErr] = useState(false);
+  useEffect(() => { let live = true; fetchTxStatus(PROOF.payment).then(s => live && setProof(s)).catch(() => live && setProof('error')); readPayment(1).then(p => live && setPay(p)).catch(() => live && setPayErr(true)); return () => { live = false; }; }, []);
   return <><div className="head"><h2>Ankara tote bag</h2></div><div className="grid">
     <Card title="Protection timeline" w="w12"><Timeline steps={['Paid 22 Dec','Protected','Window closes 29 Dec','Completed']} at={1} /></Card>
-    <Card title="Purchase" w="w8"><Line a="State" b="Protected" /><Line a="Paid" b="45.00 USDC to Adire & Co" /><Line a="Time left" b={`${timeLeft('2026-12-29T14:00:00')}, until 29 Dec 2026, 14:00`} /><Line a="Arbiters" b="Arbiter A, backup Arbiter B" /><Line a="Dispute deposit" b="2.25 USDC" /></Card>
+    <Card title="Purchase" w="w8"><Line a="State" b="Protected" /><Line a="Paid" b="45.00 USDC to Adire & Co" /><Line a="Time left" b={`${timeLeft('2026-12-29T14:00:00')}, until 29 Dec 2026, 14:00`} /><Line a="Arbiters" b="Arbiter A, backup Arbiter B" /><Line a="Dispute deposit" b="2.25 USDC" />
+    {payErr ? <p className="mute" style={{ marginTop: 16 }}>Could not load contract payment right now.</p> : pay ? <><Line a="Contract payment" b={`${formatUnits(pay.amount)} USDC, ${pay.status[0]}`} /><Line a="Fee paid" b={`${formatUnits(pay.fee_paid)} USDC`} /><Line a="Merchant" b={shortAddress(pay.merchant)} /></> : <p className="mute" style={{ marginTop: 16 }}>Loading contract payment…</p>}</Card>
     <Card title="History"><p>22 Dec, 14:00: paid</p><p className="mute">{proof === 'loading' ? 'Checking transaction…' : proof === 'confirmed' ? 'Confirmed on Stellar' : proof === 'failed' ? 'Transaction failed' : 'Could not check right now'}</p><p style={{ marginTop: 12 }}><TxLink /></p><button className="btn blue full" onClick={() => go('dispute')}>Open a dispute</button></Card>
   </div></>;
 }

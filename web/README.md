@@ -7,13 +7,13 @@ Run: `npm install`, then `npm run dev`. Build: `npm run build` (output in `dist/
 - `src/screens.ts`: all other screens, routes and their placeholder data (old buyer templates there are unused)
 - `src/styles.css`: styling
 - `src/api/contract.ts`: backend interface
-- `src/api/client.ts`: proof hashes, explorer links and a Horizon read for transaction status. Writes still need passkey signing and reject until connected.
+- `src/api/client.ts`: contract read paths through Soroban RPC simulation (vault, available cover, merchant, room, order, payment, claimable, shares, queued, previews, paused, token, admin), full 42 proof hashes with explorer links, and a Horizon read for transaction status. Writes still need passkey signing and reject until connected.
 
 ## How it was built
 Ported from an approved clickable prototype. Buyer screens 5 to 10 are React components. The rest are still HTML templates mounted inside React, with `@ts-nocheck`.
 
 ## For the backend engineer
-1. Finish `Api` in `src/api/client.ts`: reads and proof links are wired, writes need passkey signing.
+1. Finish `Api` writes in `src/api/client.ts`: contract reads and proof links are wired, writes need passkey signing.
 2. In `screens.ts` replace placeholder data: `buys`, `D` (monthly entries) and the literal figures inside `V`, `VIS` and `dash`.
 3. Replace `ask()` signing timeout with passkey signing. Transaction links already point to the proof hashes in `client.ts`.
 4. Enforce roles on the server; `ALLOW` only hides screens.

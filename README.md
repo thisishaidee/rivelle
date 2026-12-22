@@ -45,7 +45,7 @@ Merchants apply to a vault, the manager reviews, approval waits through a delay 
 
 Real now:
 - Soroban contract in contracts/ with 19 accounting tests passing, deployed on Stellar testnet with a verified proof story.
-- Phone first React and Vite frontend in web/ by Shay xn, with proof transaction links and a Horizon read for transaction status. Placeholder data and writes remain open.
+- Phone first React and Vite frontend in web/ by Shay xn, with contract read paths wired through Soroban RPC simulation (vault, cover, merchant room, payment, paused), full 42 proof links and a Horizon read for transaction status. Placeholder figures on some screens and writes remain open.
 - CCTP spike in spikes/cctp/ with tested amount conversion, address checks, hook data builder and a send state machine that can never burn twice.
 - Official Circle and Stellar facts verified in docs/cctp-passkey-notes.md.
 
