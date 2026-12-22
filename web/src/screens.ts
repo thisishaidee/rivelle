@@ -139,7 +139,8 @@ deposits:()=>shell('My deposits',`<div class="warn">Harbor Vault: a merchant lim
 pause:()=>shell('Emergency pause',card('Contract','<div id="live-reads"><p class="mute">Loading…</p></div>')+card('New payments',`<div class="big">${paused?'Paused':'Running'}</div><p>Disputes, refunds and withdrawals of free money carry on during a pause.</p>`+(asking?field('why','Reason')+btn(paused?'Confirm resume':'Confirm pause','toggle()','btn blue full')+btn('Cancel','asking=false;draw()','btn full'):btn(paused?'Resume payments':'Pause payments','asking=true;draw()','btn blue full')))+card('History',table(['When','Action','Reason'],log),'w8'))
 });
 draw=()=>{const h=location.hash.slice(1);if(Object.values(ALLOW).flat().includes(h)&&!ALLOW[role].includes(h)){$('#app').innerHTML=shell('Not for this role',card('Switch role',`<p>You are viewing as ${role.toLowerCase()}. Change role on your account page.</p>`+btn('Go to account','open_(3)'),'w12'));return}$('#app').innerHTML=V[h]?V[h]():({merchant:dash,checkout}[h]||home)()};
-const enter=()=>{const a=$('#app');a.classList.remove('enter');void a.offsetWidth;a.classList.add('enter');$('#modal').hidden=true};
+const enter=()=>{const a=$('#app');a.classList.remove('enter');void a.offsetWidth;a.classList.add('enter');$('#modal').hidden=true;reveal()};
+const reveal=()=>{const els=document.querySelectorAll('#app .sec,#app .cta,#app footer,#app .tile,#app .role');if(matchMedia('(prefers-reduced-motion:reduce)').matches||!('IntersectionObserver'in window)){els.forEach(e=>e.classList.add('in'));return}const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});els.forEach((e,i)=>{e.classList.add('rv');e.style.setProperty('--d',(i%4)*.09+'s');io.observe(e)})};
 addEventListener('hashchange',()=>{flt='All';enter()});draw();enter();
 
 
