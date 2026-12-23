@@ -5,19 +5,39 @@ file. If another doc disagrees with this file, this file wins and the other
 doc is the bug. Testnet only. No real money. Nothing here is a mainnet
 deployment.
 
-Last updated Dec 22, 2026, after the first testnet proof run and the
-rename from the working name Recourse to Rivelle.
+Last updated Dec 23, 2026, for the live web deployment lead. The
+recorded 42 transaction proof run below is unchanged.
 
-## Network and contract
+## Live deployment
+
+- Live app: https://rivelle-live.vercel.app/
+- Network: Stellar testnet
+- Live Rivelle contract: `CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7`
+- Contract explorer: https://stellar.expert/explorer/testnet/contract/CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7
+- Live TESTUSD token SAC: `CBJKNEXMOENP35RYRMHYGKTWVDIDA6XV4ZUUXORLWI55OK6V7EY3XYRC`
+- Vault 1 seeded with 20,000 TESTUSD, seed merchant active.
+- The web app reads and writes this live contract end to end. Deploy
+  and e2e hashes are in docs/live-run.txt.
+- This fresh instance of the same contract wasm exists because its
+  token issuer and operator accounts let browser users fund accounts
+  and complete every role flow on testnet.
+
+## Recorded 42 transaction proof run
+
+The proof run below stays on the earlier proof contract, untouched.
+Verify it with no keys: `cd scripts && node verify-proof.mjs`.
+Expected final line: `verified 42 of 42`.
+
+### Proof network and contract
 
 - Network: Stellar testnet
-- Rivelle contract: `CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG`
+- Proof contract: `CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG`
 - Contract explorer: https://stellar.expert/explorer/testnet/contract/CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG
 - Vault ID in the proof run: 1
 - Contract source: `contracts/rivelle/src/lib.rs`
 - Interface reference: `docs/contract-interface.md`
 
-## Token used in the proof
+### Token used in the proof
 
 - Demo token asset: `TESTUSD` issued by the deployer account for this proof
 - Demo token SAC: `CD3WI2GEOMZNXKYTDBSMV7NTCA2TWHLNRXN3LXE3TS6ETQMYRR7TB4S6`
@@ -27,7 +47,7 @@ rename from the working name Recourse to Rivelle.
   moved Circle USDC yet. That claim stays roadmap until a transaction
   hash proves it.
 
-## Headline transactions
+### Headline proof transactions
 
 Explorer base: https://stellar.expert/explorer/testnet/tx/
 
@@ -48,7 +68,7 @@ before submission, are recorded in `docs/proof-run.log` and explained in
 - Reserved bond withdrawal refused: contract error 14, InsufficientBond.
 - Collusion cap payment refused: contract error 15, InsufficientCover.
 
-## Proof totals
+### Proof totals
 
 - Recorded successful proof transactions: 42
 - Verify with no keys: `cd scripts && node verify-proof.mjs`
@@ -85,14 +105,9 @@ Real and proved on testnet: contract cover engine, vault shares, exit
 queue, merchant application with approval delay, disputes, claimable
 refunds, pause scope in unit tests.
 
-Live web deployment, Dec 22 2026: fresh instance of the same wasm at
-`CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7`, TESTUSD SAC `CBJKNEXMOENP35RYRMHYGKTWVDIDA6XV4ZUUXORLWI55OK6V7EY3XYRC`, vault 1 seeded
-with 20,000 TESTUSD, seed merchant active. The web app at
-https://rivelle-live.vercel.app/ reads and writes this contract end to
-end. Deploy and e2e hashes in docs/live-run.txt. The proof contract
-above stays the recorded 42 transaction story; the live instance exists
-because its token issuer and operator accounts let browser users fund
-accounts and complete every role flow on testnet.
+Live web deployment: https://rivelle-live.vercel.app/ on live contract
+`CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7`, as listed at the top of this file. The proof contract
+`CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG` stays the recorded 42 transaction story.
 
 Roadmap, not proved: real passkey checkout, real CCTP payment in, real
 CCTP send out, Circle USDC proof run, indexer, keeper service, evidence

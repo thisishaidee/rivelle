@@ -6,14 +6,35 @@ Product name Rivelle was locked by Haidee on Dec 22, 2026. Earlier working name 
 
 Team: Haidee and Shay xn in a contributor role. This is a two person team build. Roles and handoff notes live in docs/team-handoff.md.
 
-## Verify the proof first, no keys needed
+## Live app
+
+Live: https://rivelle-live.vercel.app/
+
+Live contract on Stellar testnet:
+`CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7`
+Explorer: https://stellar.expert/explorer/testnet/contract/CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7
+
+TESTUSD token: `CBJKNEXMOENP35RYRMHYGKTWVDIDA6XV4ZUUXORLWI55OK6V7EY3XYRC`.
+The live app is wired end to end to this fresh instance of the same
+contract wasm. Browser accounts are testnet keypairs in local storage,
+funded by Friendbot and a testnet faucet. Every screen reads live
+contract state and every action signs a real testnet transaction:
+checkout, pay, dispute, answer, ruling, claim, merchant apply and bond,
+vault deposit and withdraw, manager and admin actions. Run log:
+docs/live-run.txt. Reprove it: `node scripts/e2e-live.mjs`.
+
+The recorded 42 transaction proof run below is on the earlier proof
+contract, kept untouched as the verifiable story. The live contract
+above is the one the app uses.
+
+## Verify the 42 transaction proof, no keys needed
 
     cd scripts && node verify-proof.mjs
 
 Expected final line: `verified 42 of 42`. The script reads
 docs/proof-run.log and checks every recorded hash on Stellar testnet RPC.
 
-- Contract: `CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG`
+- Proof contract: `CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG`
   on Stellar testnet. Explorer:
   https://stellar.expert/explorer/testnet/contract/CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG
 - Deploy: [e6379540a5bec5901c309cd2bba3f47d7b0094ab440b3c0af2317335cbc7dace](https://stellar.expert/explorer/testnet/tx/e6379540a5bec5901c309cd2bba3f47d7b0094ab440b3c0af2317335cbc7dace)
@@ -22,16 +43,6 @@ docs/proof-run.log and checks every recorded hash on Stellar testnet RPC.
 - False claim ruled no refund: [7512b5492c87d91350155801a945dcebef089ed31b721d2b7af55d9de673be09](https://stellar.expert/explorer/testnet/tx/7512b5492c87d91350155801a945dcebef089ed31b721d2b7af55d9de673be09)
 - Silent merchant win: [053ea6560184e3382fde73741392972a7333e37eda41d25e168a8b5b5d555077](https://stellar.expert/explorer/testnet/tx/053ea6560184e3382fde73741392972a7333e37eda41d25e168a8b5b5d555077)
 - Exit queue claim: [48da85b24e62b495ff2945b3e9a58578886b473844a2e89e8aac4f94bddbbaf4](https://stellar.expert/explorer/testnet/tx/48da85b24e62b495ff2945b3e9a58578886b473844a2e89e8aac4f94bddbbaf4)
-
-Live app: https://rivelle-live.vercel.app/ wired end to end to a fresh
-instance of the same contract wasm on Stellar testnet:
-`CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7` with TESTUSD token `CBJKNEXMOENP35RYRMHYGKTWVDIDA6XV4ZUUXORLWI55OK6V7EY3XYRC`.
-Browser accounts are testnet keypairs in local storage, funded by
-Friendbot and a testnet faucet. Every screen reads live contract state
-and every action signs a real testnet transaction: checkout, pay,
-dispute, answer, ruling, claim, merchant apply and bond, vault deposit
-and withdraw, manager and admin actions. Run log: docs/live-run.txt.
-Reprove it: `node scripts/e2e-live.mjs`.
 
 Real: contract cover engine, vault shares, exit queue, merchant
 application with delay and disputes, proved on testnet with a labelled
@@ -85,7 +96,7 @@ Contracts need Rust stable with the wasm32v1-none target and Stellar CLI 30.1.0:
     rustup target add wasm32v1-none
     cd contracts && cargo test
 
-Testnet proof is live. Contract CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG on Stellar testnet, with 42 recorded transactions covering application, approval delay, instant payout, dispute win, false claim cost, silent merchant loss, collusion cap refusal, reserved withdrawal refusal and exit queue. Verify with no keys:
+The 42 transaction proof run is on proof contract CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG on Stellar testnet, with 42 recorded transactions covering application, approval delay, instant payout, dispute win, false claim cost, silent merchant loss, collusion cap refusal, reserved withdrawal refusal and exit queue. Verify with no keys:
 
     cd scripts && node verify-proof.mjs
 
