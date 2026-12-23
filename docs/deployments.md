@@ -5,19 +5,24 @@ file. If another doc disagrees with this file, this file wins and the other
 doc is the bug. Testnet only. No real money. Nothing here is a mainnet
 deployment.
 
-Last updated Dec 23, 2026, after the audit fix redeploy. The recorded
-42 transaction proof run below is unchanged.
+Last updated Dec 23, 2026, after the fresh redeploy with 90 day seeded
+orders. The recorded 42 transaction proof run below is unchanged.
 
 ## Live deployment
 
 - Live app: https://rivelle-live.vercel.app/
 - Network: Stellar testnet
-- Live Rivelle contract: `CCNTO72NI3G7AJ4HM2RP6GD65Q2BLJXJLLKOI2ZHRB3OIP6L5YMZWFL4`
-- Contract explorer: https://stellar.expert/explorer/testnet/contract/CCNTO72NI3G7AJ4HM2RP6GD65Q2BLJXJLLKOI2ZHRB3OIP6L5YMZWFL4
-- Live TESTUSD token SAC: `CABUGYN43HI25YJCAKQKOVVJWSWF6WLUYPOIUXT76KJTHCLRNQLXPOLT`
+- Live Rivelle contract: `CB42AU5MYRQZW6SRRFGTDJH2Y7ZITMVOYERVQIMSEMRWZDZV6FZG4TIC`
+- Contract explorer: https://stellar.expert/explorer/testnet/contract/CB42AU5MYRQZW6SRRFGTDJH2Y7ZITMVOYERVQIMSEMRWZDZV6FZG4TIC
+- Live TESTUSD token SAC: `CAZNAXRMSSWYWWZ3LYEM664ORVCZUBRQB4CFIXYQOMQRI74JNZ6AJVTX`
 - Vault 1 seeded with 20,000 TESTUSD, seed merchant active, 30 seeded
-  orders of 45 TESTUSD, contract faucet pool funded with 200,000
-  TESTUSD for one 1,000 TESTUSD claim per address.
+  orders of 45 TESTUSD expiring Mar 23, 2027, 90 days after deploy, so
+  judges can pay through and after the contest window. Contract faucet
+  pool funded with 200,000 TESTUSD for one 1,000 TESTUSD claim per
+  address.
+- Fresh operator accounts were generated at deploy time. Their secrets
+  live only in an ignored local key file with restricted permissions,
+  never in this repo or the client. Public addresses only in config.
 - The web app reads and writes this live contract end to end. Deploy
   and e2e hashes are in docs/live-run.txt.
 - No operator secret ships in the client or repo, public addresses
@@ -127,7 +132,7 @@ queue, merchant application with approval delay, disputes, claimable
 refunds, pause scope in unit tests.
 
 Live web deployment: https://rivelle-live.vercel.app/ on live contract
-`CCNTO72NI3G7AJ4HM2RP6GD65Q2BLJXJLLKOI2ZHRB3OIP6L5YMZWFL4`, as listed at the top of this file. The proof contract
+`CB42AU5MYRQZW6SRRFGTDJH2Y7ZITMVOYERVQIMSEMRWZDZV6FZG4TIC`, as listed at the top of this file. The proof contract
 `CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG` stays the recorded 42 transaction story.
 
 Roadmap, not proved: real passkey checkout, real CCTP payment in, real

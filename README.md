@@ -11,10 +11,10 @@ Team: Haidee and shaydez in a contributor role. This is a two person team build.
 Live: https://rivelle-live.vercel.app/
 
 Live contract on Stellar testnet:
-`CCNTO72NI3G7AJ4HM2RP6GD65Q2BLJXJLLKOI2ZHRB3OIP6L5YMZWFL4`
-Explorer: https://stellar.expert/explorer/testnet/contract/CCNTO72NI3G7AJ4HM2RP6GD65Q2BLJXJLLKOI2ZHRB3OIP6L5YMZWFL4
+`CB42AU5MYRQZW6SRRFGTDJH2Y7ZITMVOYERVQIMSEMRWZDZV6FZG4TIC`
+Explorer: https://stellar.expert/explorer/testnet/contract/CB42AU5MYRQZW6SRRFGTDJH2Y7ZITMVOYERVQIMSEMRWZDZV6FZG4TIC
 
-TESTUSD token: `CABUGYN43HI25YJCAKQKOVVJWSWF6WLUYPOIUXT76KJTHCLRNQLXPOLT`.
+TESTUSD token: `CAZNAXRMSSWYWWZ3LYEM664ORVCZUBRQB4CFIXYQOMQRI74JNZ6AJVTX`.
 The live app is wired end to end to this contract. Browser accounts are
 testnet keypairs in local storage, funded by Friendbot and a one time
 claim from the contract faucet pool. No operator secret ships in the

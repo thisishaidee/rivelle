@@ -3,7 +3,7 @@
 Live: https://rivelle-live.vercel.app/
 
 React and Vite frontend wired end to end to the Stellar testnet contract
-`CCNTO72NI3G7AJ4HM2RP6GD65Q2BLJXJLLKOI2ZHRB3OIP6L5YMZWFL4` (config in src/api/live-config.json).
+`CB42AU5MYRQZW6SRRFGTDJH2Y7ZITMVOYERVQIMSEMRWZDZV6FZG4TIC` (config in src/api/live-config.json).
 
 - src/App.tsx: home, checkout, purchases, purchase, merchant, vault,
   manager, arbiter, admin and account screens. All figures read live.

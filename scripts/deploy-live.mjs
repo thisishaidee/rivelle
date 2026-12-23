@@ -82,7 +82,7 @@ await sleep(waitS * 1000);
 await send("activate_seed", K.seedMerchant, [C("activate_merchant", u64(vault), addr(K.seedMerchant.publicKey()))]);
 let order = null;
 for (let i = 1; i <= 30; i++) {
-  const o = (await send("create_order_seed_" + i, K.seedMerchant, [C("create_order", u64(vault), addr(K.seedMerchant.publicKey()), i128(45n * U), bytes32("seed-order-" + i), u64(Math.floor(Date.now() / 1000) + 7 * 86400))])).ret;
+  const o = (await send("create_order_seed_" + i, K.seedMerchant, [C("create_order", u64(vault), addr(K.seedMerchant.publicKey()), i128(45n * U), bytes32("seed-order-" + i), u64(Math.floor(Date.now() / 1000) + 90 * 86400))])).ret;
   if (order === null) order = o;
 }
 say(`seed_orders=30 first=${order}`);
