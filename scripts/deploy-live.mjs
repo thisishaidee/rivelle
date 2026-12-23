@@ -1,16 +1,15 @@
-// Deploy a live-working Rivelle instance on Stellar testnet.
-// Same wasm as the proof contract, fetched from chain. New token issuer
-// and operator accounts so browser users can be funded and every role
-// flow can complete. Testnet only. Operator secrets are written to
-// web/src/api/live-config.json for client-side testnet signing; they
-// hold no real value. Run: node scripts/deploy-live.mjs
-import { writeFileSync, mkdirSync, existsSync, readFileSync } from "node:fs";
+// Deploy a live Rivelle instance on Stellar testnet with fresh operator
+// accounts. Secrets go only to scripts/.live-keys.json, gitignored, never
+// to the web client or repo. Visitors claim TESTUSD from the contract
+// faucet pool and pay seeded orders, so no secret ships. Build wasm
+// first: cd contracts && stellar contract build
+// Run: node scripts/deploy-live.mjs
+import { writeFileSync, mkdirSync, existsSync, readFileSync, appendFileSync } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import * as S from "@stellar/stellar-sdk";
 const { rpc, Contract, Keypair, TransactionBuilder, Networks, Operation, Asset, Address, nativeToScVal, scValToNative, xdr } = S;
 const server = new rpc.Server("https://soroban-testnet.stellar.org");
 const PASS = Networks.TESTNET, U = 10_000_000n;
-const OLD = "CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const addr = a => nativeToScVal(a, { type: "address" });
 const u64 = n => nativeToScVal(BigInt(n), { type: "u64" });
@@ -40,23 +39,15 @@ async function friendbot(kp) {
   const r = await fetch(`https://friendbot.stellar.org/?addr=${kp.publicKey()}`);
   if (!r.ok) throw new Error("friendbot " + r.status);
 }
-async function wasmOf(contractId) {
-  const key = xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
-    contract: Address.fromString(contractId).toScAddress(),
-    key: xdr.ScVal.scvLedgerKeyContractInstance(), durability: xdr.ContractDataDurability.persistent,
-  }));
-  const e = await server.getLedgerEntries(key);
-  const inst = e.entries[0].val.contractData.val.instance;
-  const hash = inst.executable.wasmHash;
-  const codeKey = xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash }));
-  const c = await server.getLedgerEntries(codeKey);
-  return c.entries[0].val.contractCode.code;
-}
-
+const wasmPath = new URL("../contracts/target/wasm32v1-none/release/rivelle.wasm", import.meta.url);
+if (!existsSync(wasmPath)) throw new Error("Build wasm first: cd contracts && stellar contract build");
+const wasm = readFileSync(wasmPath);
+// Fresh accounts every deploy: earlier operator secrets were published in
+// the client and are burned, never reused.
 const names = ["admin", "manager", "arbiter", "backup", "seedMerchant", "faucet"];
 const keyFile = new URL("./.live-keys.json", import.meta.url);
-let saved = existsSync(keyFile) ? JSON.parse(readFileSync(keyFile, "utf8")) : null;
-if (!saved) { saved = Object.fromEntries(names.map(n => [n, Keypair.random().secret()])); writeFileSync(keyFile, JSON.stringify(saved)); }
+const saved = Object.fromEntries(names.map(n => [n, Keypair.random().secret()]));
+writeFileSync(keyFile, JSON.stringify(saved), { mode: 0o600 });
 const K = Object.fromEntries(names.map(n => [n, Keypair.fromSecret(saved[n])]));
 for (const n of names) { await friendbot(K[n]); say(`funded ${n} ${K[n].publicKey()}`); }
 const asset = new Asset("TESTUSD", K.admin.publicKey());
@@ -67,18 +58,18 @@ await send("mint_faucet", K.admin, [Operation.payment({ destination: K.faucet.pu
 await send("mint_seed_merchant", K.admin, [Operation.payment({ destination: K.seedMerchant.publicKey(), asset, amount: "5000" })], true);
 await send("mint_manager", K.admin, [Operation.payment({ destination: K.manager.publicKey(), asset, amount: "1000" })], true);
 
-const wasm = await wasmOf(OLD);
 say(`wasm_bytes=${wasm.length}`);
 const up = await send("upload_wasm", K.admin, [Operation.uploadContractWasm({ wasm })]);
 const dep = await send("deploy_contract", K.admin, [
-  Operation.createCustomContract({ address: Address.fromString(K.admin.publicKey()), wasmHash: Buffer.from(up.ret), salt: randomBytes(32) }),
+  Operation.createCustomContract({ address: Address.fromString(K.admin.publicKey()), wasmHash: Buffer.from(up.ret), salt: randomBytes(32),
+    constructorArgs: [addr(K.admin.publicKey()), addr(tokenId)] }),
 ]);
 const contractId = Address.fromScVal(dep.raw.returnValue).toString();
 say(`contract=${contractId} token=${tokenId}`);
 const C = (fn, ...a) => new Contract(contractId).call(fn, ...a);
-await send("init", K.admin, [C("init", addr(K.admin.publicKey()), addr(tokenId))]);
 const vault = (await send("create_vault", K.manager, [C("create_vault", addr(K.manager.publicKey()), bytes32("rivelle-live-vault"))])).ret;
 await send("deposit", K.faucet, [C("deposit", u64(vault), addr(K.faucet.publicKey()), i128(20000n * U))]);
+await send("fund_faucet", K.faucet, [C("fund_faucet", addr(K.faucet.publicKey()), i128(200000n * U))]);
 await send("apply_seed", K.seedMerchant, [C("apply", u64(vault), addr(K.seedMerchant.publicKey()), bytes32("rivelle-seed-store"), i128(10000n * U), i128(2000n * U))]);
 await send("review_seed", K.manager, [C("review_application", u64(vault), addr(K.manager.publicKey()), addr(K.seedMerchant.publicKey()))]);
 // Terms: dispute 300s, response 180s, ruling 180s. Activation delay 840s.
@@ -89,19 +80,21 @@ say(`activation_time=${activation} waiting`);
 const waitS = Math.max(0, Number(activation) - Math.floor(Date.now() / 1000) + 10);
 await sleep(waitS * 1000);
 await send("activate_seed", K.seedMerchant, [C("activate_merchant", u64(vault), addr(K.seedMerchant.publicKey()))]);
-const order = (await send("create_order_seed", K.seedMerchant, [C("create_order", u64(vault), addr(K.seedMerchant.publicKey()), i128(45n * U), bytes32("seed-order-1"), u64(Math.floor(Date.now() / 1000) + 86400))])).ret;
-say(`seed_order=${order}`);
+let order = null;
+for (let i = 1; i <= 30; i++) {
+  const o = (await send("create_order_seed_" + i, K.seedMerchant, [C("create_order", u64(vault), addr(K.seedMerchant.publicKey()), i128(45n * U), bytes32("seed-order-" + i), u64(Math.floor(Date.now() / 1000) + 7 * 86400))])).ret;
+  if (order === null) order = o;
+}
+say(`seed_orders=30 first=${order}`);
 
 const config = {
   network: "testnet", contractId, tokenId, vaultId: Number(vault),
   assetCode: "TESTUSD", assetIssuer: K.admin.publicKey(),
   accounts: Object.fromEntries(names.map(n => [n, K[n].publicKey()])),
-  // Testnet-only operator keys for client signing. No real value.
-  operatorSecrets: Object.fromEntries(names.map(n => [n, K[n].secret()])),
   terms: { disputeWindow: 300, responseSecs: 180, rulingSecs: 180, bondBps: 2000, feeBps: 200 },
   seedOrderId: Number(order),
 };
 mkdirSync(new URL("../web/src/api", import.meta.url), { recursive: true });
-writeFileSync(new URL("../web/src/api/live-config.json", import.meta.url), JSON.stringify(config, null, 2));
-writeFileSync(new URL("../docs/live-run.txt", import.meta.url), log.join("\n") + "\n");
-say("config written web/src/api/live-config.json");
+writeFileSync(new URL("../web/src/api/live-config.json", import.meta.url), JSON.stringify(config, null, 2) + "\n");
+appendFileSync(new URL("../docs/live-run.txt", import.meta.url), "\n== deploy " + new Date().toISOString() + " no shipped operator secrets ==\n" + log.join("\n") + "\n");
+say("config written web/src/api/live-config.json public addresses only");

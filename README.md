@@ -4,28 +4,45 @@ Stablecoin checkout with instant merchant payout and a buyer dispute window, bui
 
 Product name Rivelle was locked by Haidee on Dec 22, 2026. Earlier working name was Recourse.
 
-Team: Haidee and Shay xn in a contributor role. This is a two person team build. Roles and handoff notes live in docs/team-handoff.md.
+Team: Haidee and shaydez in a contributor role. This is a two person team build. Roles and handoff notes live in docs/team-handoff.md.
 
 ## Live app
 
 Live: https://rivelle-live.vercel.app/
 
 Live contract on Stellar testnet:
-`CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7`
-Explorer: https://stellar.expert/explorer/testnet/contract/CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7
+`CCNTO72NI3G7AJ4HM2RP6GD65Q2BLJXJLLKOI2ZHRB3OIP6L5YMZWFL4`
+Explorer: https://stellar.expert/explorer/testnet/contract/CCNTO72NI3G7AJ4HM2RP6GD65Q2BLJXJLLKOI2ZHRB3OIP6L5YMZWFL4
 
-TESTUSD token: `CBJKNEXMOENP35RYRMHYGKTWVDIDA6XV4ZUUXORLWI55OK6V7EY3XYRC`.
-The live app is wired end to end to this fresh instance of the same
-contract wasm. Browser accounts are testnet keypairs in local storage,
-funded by Friendbot and a testnet faucet. Every screen reads live
-contract state and every action signs a real testnet transaction:
-checkout, pay, dispute, answer, ruling, claim, merchant apply and bond,
-vault deposit and withdraw, manager and admin actions. Run log:
-docs/live-run.txt. Reprove it: `node scripts/e2e-live.mjs`.
+TESTUSD token: `CABUGYN43HI25YJCAKQKOVVJWSWF6WLUYPOIUXT76KJTHCLRNQLXPOLT`.
+The live app is wired end to end to this contract. Browser accounts are
+testnet keypairs in local storage, funded by Friendbot and a one time
+claim from the contract faucet pool. No operator secret ships in the
+client or this repo: manager, arbiter and admin actions sign only with
+a role testnet key locally imported by its holder. Checkout pays seeded
+seed merchant orders. Every screen reads live contract state. Run log:
+docs/live-run.txt. Reprove it with local operator keys:
+`node scripts/e2e-live.mjs`.
 
 The recorded 42 transaction proof run below is on the earlier proof
 contract, kept untouched as the verifiable story. The live contract
 above is the one the app uses.
+
+## Judge path, five minutes, no waiting
+
+1. Open https://rivelle-live.vercel.app/ and go to Checkout. The seed
+   store is already active with seeded orders, so there is no approval
+   wait. Use a seeded order, pay it, merchant is paid at once and cover
+   is reserved.
+2. Open the purchase, dispute it, then claim the silent win after the
+   short response window, or close it after the dispute window.
+3. Vault and Manager screens show reserved cover, limits and losses.
+   Manager, arbiter and admin actions need a locally imported role
+   testnet key by design, no operator secret ships.
+4. Verify the 42 transaction proof below with one command, no keys.
+
+Why the money works, merchant bond, fee, depositor risk and the escrow
+comparison: docs/economics.md.
 
 ## Verify the 42 transaction proof, no keys needed
 
@@ -48,10 +65,11 @@ Real: contract cover engine, vault shares, exit queue, merchant
 application with delay and disputes, proved on testnet with a labelled
 demo token, not Circle USDC. Missing or roadmap: real passkey checkout,
 real CCTP payment in and send out, Circle USDC proof run, keeper,
-evidence storage. Testnet operator keys for manager, arbiter, admin,
-seed merchant and faucet ship in the web client so every role flow can
-complete on testnet; they hold no real value and production needs
-separate signers.
+evidence storage. Audit Dec 23, 2026, docs/audit-2026-12-23.md, found
+operator secrets shipped in the earlier client. Those accounts are
+burned and rotated: the current client ships public addresses only,
+role actions need a locally imported testnet key, and visitors use the
+contract faucet pool and seeded orders.
 
 One source of truth for IDs, hashes and counts: docs/deployments.md.
 Story by story proof: docs/evidence-matrix.md.
@@ -67,13 +85,16 @@ Merchants apply to a vault, the manager reviews, approval waits through a delay 
 ## What is real, simulated and missing
 
 Real now:
-- Soroban contract in contracts/ with 19 accounting tests passing, deployed on Stellar testnet with a verified proof story.
-- React and Vite frontend in web/ by Shay xn, wired end to end: live reads and signed writes for buyer, merchant, vault, manager, arbiter and admin flows. No placeholder figures, no sample data.
+- Soroban contract in contracts/ with 25 tests passing, deployed on Stellar testnet with a verified proof story.
+- React and Vite frontend in web/ by shaydez, wired end to end: live reads and signed writes for buyer, merchant and vault flows, with manager, arbiter and admin actions gated to locally imported role keys. No placeholder figures, no sample data.
 - CCTP spike in spikes/cctp/ with tested amount conversion, address checks, hook data builder and a send state machine that can never burn twice.
 - Official Circle and Stellar facts verified in docs/cctp-passkey-notes.md.
 
 Simulated:
-- Nothing in the web app. Balances, payments, disputes, rulings and shares are read from chain and changed by signed transactions.
+- Role separation is real in the current client: no operator secret
+  ships, so a visitor cannot act as manager, arbiter or admin. The
+  seed merchant is seeded at deploy time and its orders are precreated.
+  Balances, payments, disputes and shares are read from chain.
 
 Missing or later:
 - Passkey smart account checkout with relayer, real CCTP transfers, indexer, keeper service, evidence storage, notifications, account recovery.
@@ -108,6 +129,7 @@ Buyers trust the arbiter to be fair. Depositors trust the vault manager, and the
 
 ## Docs
 
+- docs/economics.md: merchant, depositor, buyer and arbiter economics, worked numbers, escrow comparison.
 - docs/deployments.md: single source of truth for contract ID, token, hashes and test counts.
 - docs/evidence-matrix.md: one row per demo story plus the full 42 transaction list.
 - docs/architecture.md: dispute flow, cover maths, shares, delay, CCTP risks, TTL risks, trust limits.

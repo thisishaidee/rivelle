@@ -146,9 +146,9 @@ allowed at the deadline second. Follow up actions open after it.
    Proved by unit test `bond_first_partial_award_splits_deposit_cost`
    and on testnet for full and zero awards.
 6. Both arbiters miss: anyone calls `claim_lapsed` after the backup
-   deadline. Both deposits return in full, reserve releases, no refund.
-   Proved by unit test `backup_arbiter_then_lapse`. Not in the testnet
-   story yet.
+   deadline. Arbiter failure is not the buyer fault, so the buyer is
+   refunded in full from reserve, bond first then vault, and both
+   deposits return. Proved by unit test `backup_arbiter_then_lapse`.
 7. Voluntary refund: merchant refunds from their own wallet with
    `voluntary_refund`, never from reserve. It releases vault cover first,
    then bond cover, credits the buyer, and a full refund closes the

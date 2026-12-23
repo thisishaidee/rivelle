@@ -5,22 +5,30 @@ file. If another doc disagrees with this file, this file wins and the other
 doc is the bug. Testnet only. No real money. Nothing here is a mainnet
 deployment.
 
-Last updated Dec 23, 2026, for the live web deployment lead. The
-recorded 42 transaction proof run below is unchanged.
+Last updated Dec 23, 2026, after the audit fix redeploy. The recorded
+42 transaction proof run below is unchanged.
 
 ## Live deployment
 
 - Live app: https://rivelle-live.vercel.app/
 - Network: Stellar testnet
-- Live Rivelle contract: `CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7`
-- Contract explorer: https://stellar.expert/explorer/testnet/contract/CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7
-- Live TESTUSD token SAC: `CBJKNEXMOENP35RYRMHYGKTWVDIDA6XV4ZUUXORLWI55OK6V7EY3XYRC`
-- Vault 1 seeded with 20,000 TESTUSD, seed merchant active.
+- Live Rivelle contract: `CCNTO72NI3G7AJ4HM2RP6GD65Q2BLJXJLLKOI2ZHRB3OIP6L5YMZWFL4`
+- Contract explorer: https://stellar.expert/explorer/testnet/contract/CCNTO72NI3G7AJ4HM2RP6GD65Q2BLJXJLLKOI2ZHRB3OIP6L5YMZWFL4
+- Live TESTUSD token SAC: `CABUGYN43HI25YJCAKQKOVVJWSWF6WLUYPOIUXT76KJTHCLRNQLXPOLT`
+- Vault 1 seeded with 20,000 TESTUSD, seed merchant active, 30 seeded
+  orders of 45 TESTUSD, contract faucet pool funded with 200,000
+  TESTUSD for one 1,000 TESTUSD claim per address.
 - The web app reads and writes this live contract end to end. Deploy
   and e2e hashes are in docs/live-run.txt.
-- This fresh instance of the same contract wasm exists because its
-  token issuer and operator accounts let browser users fund accounts
-  and complete every role flow on testnet.
+- No operator secret ships in the client or repo, public addresses
+  only in web/src/api/live-config.json. Manager, arbiter and admin
+  actions sign only with a locally imported role testnet key. Earlier
+  live operator secrets that shipped in the client are burned and
+  rotated, never reuse those accounts.
+- Constructor sets admin and token in the deploy transaction. Arbiter
+  cannot be merchant or manager, buyer cannot be merchant or arbiter,
+  terms are bounded, and both arbiters missing refunds the buyer in
+  full. Audit: docs/audit-2026-12-23.md.
 
 ## Recorded 42 transaction proof run
 
@@ -82,9 +90,9 @@ Run these before changing code. Counts below are the counts at last update.
 
 | Suite | Command | Count |
 | --- | --- | --- |
-| Web simulation engine | `cd web && node --test engine.test.js` | 29 pass |
+| Web build | `cd web && npm run build` | clean |
 | CCTP spike | `cd spikes/cctp && node --test` | 37 pass |
-| Contract | `cd contracts && cargo test` | 19 pass |
+| Contract | `cd contracts && cargo test` | 25 pass |
 
 ## Toolchain
 
@@ -95,9 +103,11 @@ Run these before changing code. Counts below are the counts at last update.
 
 ## Public testnet accounts
 
-Public addresses only, in `docs/testnet-accounts.md`. Secret keys live in
-an ignored local folder, are never committed, never printed and never
-part of any code packet.
+Proof run public addresses in `docs/testnet-accounts.md`. Live operator
+public addresses in `web/src/api/live-config.json`. Current secrets live
+only in ignored local files, never committed or printed. Earlier live
+operator secrets that shipped in the client before the Dec 23, 2026
+audit are burned and rotated.
 
 ## Status labels
 
@@ -106,7 +116,7 @@ queue, merchant application with approval delay, disputes, claimable
 refunds, pause scope in unit tests.
 
 Live web deployment: https://rivelle-live.vercel.app/ on live contract
-`CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7`, as listed at the top of this file. The proof contract
+`CCNTO72NI3G7AJ4HM2RP6GD65Q2BLJXJLLKOI2ZHRB3OIP6L5YMZWFL4`, as listed at the top of this file. The proof contract
 `CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG` stays the recorded 42 transaction story.
 
 Roadmap, not proved: real passkey checkout, real CCTP payment in, real

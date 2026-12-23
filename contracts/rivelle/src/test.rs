@@ -30,7 +30,7 @@ impl Fix {
         let admin = Address::generate(&env);
         let issuer = Address::generate(&env);
         let token_id = env.register_stellar_asset_contract_v2(issuer).address();
-        let contract_id = env.register(Rivelle, ());
+        let contract_id = env.register(Rivelle, (admin.clone(), token_id.clone()));
         let fix = Fix {
             manager: Address::generate(&env),
             merchant: Address::generate(&env),
@@ -44,7 +44,6 @@ impl Fix {
             token_id,
             admin,
         };
-        fix.client().init(&fix.admin, &fix.token_id);
         for who in [
             fix.manager.clone(),
             fix.merchant.clone(),
@@ -313,7 +312,7 @@ fn backup_arbiter_then_lapse() {
     assert_eq!(client.claimable_balance(&fix.buyer), 105 * U);
     assert_eq!(client.claimable_balance(&fix.backup), 5 * U);
 
-    // Second case: both miss, claim lapses, deposits return, no refund.
+    // Second case: both miss, buyer is refunded in full, deposits return.
     let second = fix.pay_new(vault_id, 100 * U);
     fix.dispute(second);
     fix.answer(second);
@@ -321,14 +320,14 @@ fn backup_arbiter_then_lapse() {
     fix.advance(2 * RULING + 1);
     fix.client().claim_lapsed(&second);
     let client = fix.client();
-    assert_eq!(client.claimable_balance(&fix.buyer), 105 * U + 5 * U);
+    assert_eq!(client.claimable_balance(&fix.buyer), 105 * U + 105 * U);
     assert_eq!(client.claimable_balance(&fix.merchant), 5 * U);
     let payment = client.get_payment(&second);
     assert_eq!(payment.bond_reserved, 0);
     assert_eq!(payment.vault_reserved, 0);
     assert_eq!(
         client.get_merchant(&vault_id, &fix.merchant).cumulative_losses,
-        80 * U
+        160 * U
     );
 }
 
@@ -718,4 +717,134 @@ fn insufficient_bond_or_cover_fails_whole_payment() {
     client.pay(&order_id, &fix.buyer);
     // Paying the same order twice is refused.
     assert!(client.try_pay(&order_id, &fix.buyer).is_err());
+}
+
+
+#[test]
+fn constructor_sets_admin_and_token_atomically() {
+    let fix = Fix::new();
+    assert_eq!(fix.client().get_admin(), fix.admin);
+    assert_eq!(fix.client().get_token(), fix.token_id);
+    assert!(!fix.client().is_paused());
+}
+
+#[test]
+fn arbiter_cannot_be_merchant_or_manager() {
+    let fix = Fix::new();
+    let client = fix.client();
+    let vault_id = client.create_vault(&fix.manager, &fix.hash(1));
+    client.deposit(&vault_id, &fix.depositor, &(500 * U));
+    client.apply(&vault_id, &fix.merchant, &fix.hash(2), &(1_000 * U), &(100 * U));
+    for (arb, back) in [
+        (fix.merchant.clone(), fix.backup.clone()),
+        (fix.arbiter.clone(), fix.merchant.clone()),
+        (fix.manager.clone(), fix.backup.clone()),
+        (fix.arbiter.clone(), fix.manager.clone()),
+        (fix.arbiter.clone(), fix.arbiter.clone()),
+    ] {
+        assert!(client
+            .try_approve_merchant(
+                &vault_id, &fix.manager, &fix.merchant, &(1_000 * U), &2_000, &200,
+                &WINDOW, &RESPONSE, &RULING, &arb, &back,
+            )
+            .is_err());
+    }
+}
+
+#[test]
+fn terms_are_bounded() {
+    let fix = Fix::new();
+    let client = fix.client();
+    let vault_id = client.create_vault(&fix.manager, &fix.hash(1));
+    client.deposit(&vault_id, &fix.depositor, &(500 * U));
+    client.apply(&vault_id, &fix.merchant, &fix.hash(2), &(1_000 * U), &(100 * U));
+    let bad: [(u32, u32, u64, u64, u64); 8] = [
+        (0, 200, WINDOW, RESPONSE, RULING),
+        (499, 200, WINDOW, RESPONSE, RULING),
+        (2_000, 0, WINDOW, RESPONSE, RULING),
+        (2_000, 2_001, WINDOW, RESPONSE, RULING),
+        (2_000, 200, 1, RESPONSE, RULING),
+        (2_000, 200, 61 * 24 * 3_600, RESPONSE, RULING),
+        (2_000, 200, WINDOW, 1, RULING),
+        (2_000, 200, WINDOW, RESPONSE, 31 * 24 * 3_600),
+    ];
+    for (bond, fee, window, response, ruling) in bad {
+        assert!(client
+            .try_approve_merchant(
+                &vault_id, &fix.manager, &fix.merchant, &(1_000 * U), &bond, &fee,
+                &window, &response, &ruling, &fix.arbiter, &fix.backup,
+            )
+            .is_err());
+    }
+    // Demo floor terms are accepted.
+    client.approve_merchant(
+        &vault_id, &fix.manager, &fix.merchant, &(1_000 * U), &500, &200,
+        &300, &180, &180, &fix.arbiter, &fix.backup,
+    );
+}
+
+#[test]
+fn buyer_cannot_be_merchant_or_arbiter() {
+    let fix = Fix::new();
+    let vault_id = fix.active_vault(500 * U, 100 * U, 1_000 * U);
+    let client = fix.client();
+    let order_id = client.create_order(
+        &vault_id, &fix.merchant, &(100 * U), &fix.hash(3), &(fix.now() + 100_000),
+    );
+    assert!(client.try_pay(&order_id, &fix.merchant).is_err());
+    assert!(client.try_pay(&order_id, &fix.arbiter).is_err());
+    assert!(client.try_pay(&order_id, &fix.backup).is_err());
+    client.pay(&order_id, &fix.buyer);
+}
+
+#[test]
+fn faucet_pays_once_per_address_from_pool() {
+    let fix = Fix::new();
+    let client = fix.client();
+    assert!(client.try_claim_faucet(&fix.buyer).is_err());
+    client.fund_faucet(&fix.depositor, &(2_500 * U));
+    assert_eq!(client.faucet_pool(), 2_500 * U);
+    let before = fix.balance(&fix.buyer);
+    assert_eq!(client.claim_faucet(&fix.buyer), 1_000 * U);
+    assert_eq!(fix.balance(&fix.buyer), before + 1_000 * U);
+    assert!(client.faucet_claimed(&fix.buyer));
+    assert!(client.try_claim_faucet(&fix.buyer).is_err());
+    assert_eq!(client.faucet_pool(), 1_500 * U);
+}
+
+
+#[test]
+fn manager_cannot_approve_self_as_merchant_to_drain_vault() {
+    // External review exploit: manager approves own merchant record on
+    // near zero terms, fake buyer disputes, vault pays. Approval itself
+    // must refuse, and floor terms keep delay and bond meaningful.
+    let fix = Fix::new();
+    let client = fix.client();
+    let vault_id = client.create_vault(&fix.manager, &fix.hash(1));
+    client.deposit(&vault_id, &fix.depositor, &(10_000 * U));
+    client.apply(&vault_id, &fix.manager, &fix.hash(2), &(10_000 * U), &(100 * U));
+    assert!(client
+        .try_approve_merchant(
+            &vault_id, &fix.manager, &fix.manager, &(10_000 * U), &500, &200,
+            &300, &180, &180, &fix.arbiter, &fix.backup,
+        )
+        .is_err());
+    // Near zero window, response, ruling or bond also refuse for a
+    // separate merchant, so approval delay cannot shrink to seconds.
+    client.apply(&vault_id, &fix.merchant, &fix.hash(3), &(1_000 * U), &(100 * U));
+    for (bond, window, response, ruling) in
+        [(0, 300, 180, 180), (500, 1, 180, 180), (500, 300, 1, 180), (500, 300, 180, 1)]
+    {
+        assert!(client
+            .try_approve_merchant(
+                &vault_id, &fix.manager, &fix.merchant, &(1_000 * U), &bond, &200,
+                &window, &response, &ruling, &fix.arbiter, &fix.backup,
+            )
+            .is_err());
+    }
+    let activation = client.approve_merchant(
+        &vault_id, &fix.manager, &fix.merchant, &(1_000 * U), &500, &200,
+        &300, &180, &180, &fix.arbiter, &fix.backup,
+    );
+    assert_eq!(activation, fix.now() + 840);
 }

@@ -6,6 +6,9 @@ import { readFileSync, appendFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import * as S from "@stellar/stellar-sdk";
 const cfg = JSON.parse(readFileSync(new URL("../web/src/api/live-config.json", import.meta.url), "utf8"));
+// Operator keys live only in this ignored local file, never in the repo
+// or the web client. See scripts/deploy-live.mjs.
+const localKeys = JSON.parse(readFileSync(new URL("./.live-keys.json", import.meta.url), "utf8"));
 const server = new S.rpc.Server("https://soroban-testnet.stellar.org");
 const PASS = S.Networks.TESTNET, U = 10_000_000n;
 const addr = a => S.nativeToScVal(a, { type: "address" });
@@ -14,7 +17,7 @@ const u32 = n => S.nativeToScVal(n, { type: "u32" });
 const i128 = n => S.nativeToScVal(BigInt(n), { type: "i128" });
 const bool = b => S.nativeToScVal(b, { type: "bool" });
 const bytes32 = s => S.xdr.ScVal.scvBytes(createHash("sha256").update(s).digest());
-const op = n => S.Keypair.fromSecret(cfg.operatorSecrets[n]);
+const op = n => S.Keypair.fromSecret(localKeys[n]);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const lines = [];
 const say = l => { console.log(l); lines.push(l); };
@@ -48,7 +51,7 @@ await fetch(`https://friendbot.stellar.org/?addr=${user.publicKey()}`);
 await sleep(3000);
 const asset = new S.Asset(cfg.assetCode, cfg.assetIssuer);
 await send("trustline", user, [S.Operation.changeTrust({ asset })], true);
-await send("faucet", op("faucet"), [S.Operation.payment({ destination: user.publicKey(), asset, amount: "1000" })], true);
+await send("claim_faucet", user, [C("claim_faucet", addr(user.publicKey()))]);
 
 const order = (await write(op("seedMerchant"), "create_order", "create_order", u64(cfg.vaultId), addr(cfg.accounts.seedMerchant), i128(45n * U), bytes32("e2e-" + Date.now()), u64(Math.floor(Date.now() / 1000) + 86400))).ret;
 const payment = (await write(user, "pay", "pay", u64(order), addr(user.publicKey()))).ret;

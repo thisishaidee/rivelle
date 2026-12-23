@@ -34,6 +34,19 @@ const VIRTUAL_ASSETS: i128 = 1;
 /// Storage lifetime bump: extend when at or below the threshold, out to
 /// the target, both counted in ledgers. A keeper can call the bump
 /// functions for records that must outlive this window.
+/// Term bounds enforced at approval. Floors match the shortest demo
+/// terms; ceilings stop reserves being locked for years.
+const MIN_BOND_BPS: u32 = 500;
+const MAX_FEE_BPS: u32 = 2_000;
+const MIN_DISPUTE_WINDOW: u64 = 300;
+const MAX_DISPUTE_WINDOW: u64 = 60 * 24 * 3_600;
+const MIN_RESPONSE_SECS: u64 = 180;
+const MAX_RESPONSE_SECS: u64 = 30 * 24 * 3_600;
+const MIN_RULING_SECS: u64 = 180;
+const MAX_RULING_SECS: u64 = 30 * 24 * 3_600;
+/// Test token faucet: one capped claim per address from a pool funded
+/// in advance, so no issuer or faucet secret ships in any client.
+pub const FAUCET_CLAIM: i128 = 1_000 * ONE_USDC;
 const TTL_THRESHOLD: u32 = 100_000;
 const TTL_EXTEND_TO: u32 = 200_000;
 
@@ -193,6 +206,8 @@ enum DataKey {
     Order(u64),
     Payment(u64),
     Claimable(Address),
+    FaucetPool,
+    FaucetClaimed(Address),
 }
 
 // Events. Topics carry the ids a reader filters by, data carries amounts
@@ -415,6 +430,25 @@ pub struct SilentWin {
 pub struct ClaimLapsed {
     #[topic]
     pub payment_id: u64,
+    pub award: i128,
+    pub bond_paid: i128,
+    pub vault_paid: i128,
+}
+
+#[contractevent]
+pub struct FaucetFunded {
+    #[topic]
+    pub funder: Address,
+    pub amount: i128,
+    pub pool: i128,
+}
+
+#[contractevent]
+pub struct FaucetClaimed {
+    #[topic]
+    pub who: Address,
+    pub amount: i128,
+    pub pool: i128,
 }
 
 #[contractevent]
@@ -791,18 +825,62 @@ impl Rivelle {
 
 #[contractimpl]
 impl Rivelle {
-    /// Set admin and token once, right after deploy. The token is the
-    /// USDC Stellar Asset Contract address. Pause starts off.
-    pub fn init(env: Env, admin: Address, token: Address) -> Result<(), Error> {
-        if env.storage().instance().has(&DataKey::Admin) {
-            return Err(Error::AlreadyInitialized);
-        }
-        admin.require_auth();
+    /// Constructor runs inside the deploy transaction, so admin and
+    /// token are set atomically and cannot be front run. The token is
+    /// the USDC Stellar Asset Contract address. Pause starts off.
+    pub fn __constructor(env: Env, admin: Address, token: Address) {
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::Token, &token);
         env.storage().instance().set(&DataKey::Paused, &false);
+        env.storage().instance().set(&DataKey::FaucetPool, &0i128);
         Self::bump_instance(&env);
-        Ok(())
+    }
+
+    /// Fund the test token faucet pool. Anyone may fund it; claims are
+    /// capped per address and paid only from this accounted pool, never
+    /// from vault assets or reserved cover.
+    pub fn fund_faucet(env: Env, funder: Address, amount: i128) -> Result<i128, Error> {
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        funder.require_auth();
+        Self::token(&env)?;
+        let pool = Self::add(Self::faucet_pool(env.clone()), amount)?;
+        env.storage().instance().set(&DataKey::FaucetPool, &pool);
+        Self::bump_instance(&env);
+        Self::pull(&env, &funder, amount)?;
+        FaucetFunded { funder, amount, pool }.publish(&env);
+        Ok(pool)
+    }
+
+    /// Claim the one time test token grant. The recipient needs a
+    /// trustline first; a failed transfer reverts and keeps the claim.
+    pub fn claim_faucet(env: Env, who: Address) -> Result<i128, Error> {
+        who.require_auth();
+        Self::token(&env)?;
+        if env.storage().persistent().has(&DataKey::FaucetClaimed(who.clone())) {
+            return Err(Error::WrongStatus);
+        }
+        let pool = Self::faucet_pool(env.clone());
+        if pool < FAUCET_CLAIM {
+            return Err(Error::InsufficientFreeFunds);
+        }
+        let left = Self::sub(pool, FAUCET_CLAIM)?;
+        env.storage().instance().set(&DataKey::FaucetPool, &left);
+        env.storage().persistent().set(&DataKey::FaucetClaimed(who.clone()), &true);
+        env.storage().persistent().extend_ttl(&DataKey::FaucetClaimed(who.clone()), TTL_THRESHOLD, TTL_EXTEND_TO);
+        Self::bump_instance(&env);
+        Self::push(&env, &who, FAUCET_CLAIM)?;
+        FaucetClaimed { who, amount: FAUCET_CLAIM, pool: left }.publish(&env);
+        Ok(FAUCET_CLAIM)
+    }
+
+    pub fn faucet_pool(env: Env) -> i128 {
+        env.storage().instance().get(&DataKey::FaucetPool).unwrap_or(0)
+    }
+
+    pub fn faucet_claimed(env: Env, who: Address) -> bool {
+        env.storage().persistent().has(&DataKey::FaucetClaimed(who))
     }
 
     /// Pause blocks new payments only. Disputes, refunds, claims and free
@@ -1075,17 +1153,30 @@ impl Rivelle {
         backup_arbiter: Address,
     ) -> Result<u64, Error> {
         if limit <= 0
+            || bond_bps < MIN_BOND_BPS
             || bond_bps > 10_000
-            || fee_bps >= 10_000
-            || dispute_window == 0
-            || response_secs == 0
-            || ruling_secs == 0
+            || fee_bps == 0
+            || fee_bps > MAX_FEE_BPS
+            || dispute_window < MIN_DISPUTE_WINDOW
+            || dispute_window > MAX_DISPUTE_WINDOW
+            || response_secs < MIN_RESPONSE_SECS
+            || response_secs > MAX_RESPONSE_SECS
+            || ruling_secs < MIN_RULING_SECS
+            || ruling_secs > MAX_RULING_SECS
+            || merchant == manager
             || arbiter == backup_arbiter
+            || arbiter == merchant
+            || backup_arbiter == merchant
+            || arbiter == manager
+            || backup_arbiter == manager
         {
             return Err(Error::InvalidTerms);
         }
         let vault = Self::load_vault(&env, vault_id)?;
         Self::require_manager(&vault, &manager)?;
+        if arbiter == vault.manager || backup_arbiter == vault.manager {
+            return Err(Error::InvalidTerms);
+        }
         let mut record = Self::load_merchant(&env, vault_id, &merchant)?;
         if record.status != MerchantStatus::Submitted
             && record.status != MerchantStatus::UnderReview
@@ -1410,6 +1501,9 @@ impl Rivelle {
         }
         buyer.require_auth();
         let mut order = Self::load_order(&env, order_id)?;
+        if buyer == order.merchant {
+            return Err(Error::Unauthorized);
+        }
         if order.payment_id != 0 {
             return Err(Error::OrderAlreadyPaid);
         }
@@ -1421,6 +1515,9 @@ impl Rivelle {
         let mut record = Self::load_merchant(&env, order.vault_id, &order.merchant)?;
         if record.status != MerchantStatus::Active {
             return Err(Error::WrongStatus);
+        }
+        if buyer == record.arbiter || buyer == record.backup_arbiter {
+            return Err(Error::Unauthorized);
         }
         let amount = order.amount;
         let bond_slice = Self::mul_div_ceil(amount, record.bond_bps as i128, BPS_DENOM)?;
@@ -1717,9 +1814,10 @@ impl Rivelle {
         Ok(())
     }
 
-    /// Both arbiters missed their periods: the claim lapses, both
-    /// deposits go back and the reserve is released with no refund.
-    pub fn claim_lapsed(env: Env, payment_id: u64) -> Result<(), Error> {
+    /// Both arbiters missed their periods. Arbiter failure is not the
+    /// buyer fault, so the buyer is refunded in full from the reserve,
+    /// bond first and vault second, and both deposits go back.
+    pub fn claim_lapsed(env: Env, payment_id: u64) -> Result<i128, Error> {
         let mut payment = Self::load_payment(&env, payment_id)?;
         if payment.status != PaymentStatus::Answered {
             return Err(Error::WrongStatus);
@@ -1727,12 +1825,13 @@ impl Rivelle {
         if Self::now(&env) <= payment.backup_deadline {
             return Err(Error::DeadlineNotReached);
         }
-        Self::release_reserve(&env, &mut payment)?;
+        let award = Self::add(payment.bond_reserved, payment.vault_reserved)?;
+        let (bond_paid, vault_paid) = Self::settle_award(&env, &mut payment, award)?;
         Self::return_deposits(&env, &mut payment)?;
         payment.status = PaymentStatus::Settled;
         Self::save_payment(&env, payment_id, &payment);
-        ClaimLapsed { payment_id }.publish(&env);
-        Ok(())
+        ClaimLapsed { payment_id, award, bond_paid, vault_paid }.publish(&env);
+        Ok(award)
     }
 
     /// Merchant refunds from their own wallet, never from the reserve.

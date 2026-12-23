@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as S from '@stellar/stellar-sdk';
-import { ACCOUNTS, CONTRACT_ID, TERMS, TOKEN_ID, VAULT_ID, arg, balances, explorerContract, explorerTx, fmt, fmtNum, importSecret, money, operator, provision, read, scanOrders, scanPayments, sha32, short, statusName, toUnits, userKeypair, write } from './api/chain';
+import { ACCOUNTS, CONTRACT_ID, TERMS, TOKEN_ID, VAULT_ID, arg, balances, explorerContract, explorerTx, fmt, fmtNum, importSecret, money, provision, read, scanOrders, scanPayments, sha32, short, statusName, toUnits, userKeypair, write } from './api/chain';
 
 const go = (h: string) => { location.hash = h; };
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -168,14 +168,17 @@ function Home(c: any) {
 }
 
 function Checkout(c: any) {
-  const [amount, setAmount] = useState('45');
   const [orderId, setOrderId] = useState(c.orderId || '');
   const { data: order } = useLive(async () => orderId ? read<any>('get_order', arg.u64(Number(orderId))) : null, [orderId, c.tick]);
   const { data: merchant } = useLive(async () => read<any>('get_merchant', arg.u64(VAULT_ID), arg.addr(order?.merchant || ACCOUNTS.seedMerchant)), [order, c.tick]);
   const { data: cover } = useLive(() => read<bigint>('available_cover', arg.u64(VAULT_ID)), [c.tick]);
   async function createAndPay() {
-    const r = await c.act('Creating order…', async () =>
-      write(operator('seedMerchant'), 'create_order', arg.u64(VAULT_ID), arg.addr(ACCOUNTS.seedMerchant), arg.i128(toUnits(amount)), await sha32('order-' + Date.now()), arg.u64(nowS() + 86400)));
+    const r = await c.act('Finding a seeded order…', async () => {
+      const orders = await scanOrders();
+      const open = orders.find(o => o.value.merchant === ACCOUNTS.seedMerchant && !Number(o.value.payment_id) && Number(o.value.expiry) > nowS());
+      if (!open) throw new Error('Seeded orders are used up. A merchant can create a fresh payment link.');
+      return { hash: '', ret: open.id };
+    });
     if (r?.ret != null) { setOrderId(String(r.ret)); }
   }
   async function pay() {
@@ -185,13 +188,13 @@ function Checkout(c: any) {
   return <main><div className="head"><h2>Checkout</h2><span className="chip">Balance {c.bal ? fmtNum(c.bal.usd) : '…'} TESTUSD</span></div>
     <div className="pay">
       <Card title="Pay the seed store">
-        <label className="f">Amount (TESTUSD)<input type="number" value={amount} onChange={e => setAmount(e.target.value)} /></label>
+        <p className="mute">Seeded testnet orders of 45.00 TESTUSD, created by the seed merchant at deploy time. No merchant secret ships in this app.</p>
         <Line a="Merchant" b={short(ACCOUNTS.seedMerchant)} />
         <Line a="Dispute window" b={merchant ? `${mins(Number(merchant.dispute_window))} after payment` : '…'} />
         <Line a="Arbiter" b={merchant ? short(merchant.arbiter) : '…'} />
         <Line a="Backup arbiter" b={merchant ? short(merchant.backup_arbiter) : '…'} />
         <Line a="Cover available" b={cover != null ? money(cover) : '…'} />
-        <button className="btn blue full" disabled={!!c.busy} onClick={createAndPay}>Create order</button>
+        <button className="btn blue full" disabled={!!c.busy} onClick={createAndPay}>Use a seeded order</button>
       </Card>
       <Card title="Pay an order">
         <label className="f">Order ID<input value={orderId} onChange={e => setOrderId(e.target.value)} placeholder="From a payment link" /></label>
@@ -203,7 +206,7 @@ function Checkout(c: any) {
           {Number(order.payment_id)
             ? <button className="btn blue full" onClick={() => go('purchase/' + order.payment_id)}>View purchase</button>
             : <button className="btn blue full" disabled={!!c.busy} onClick={pay}>Pay {money(order.amount)}</button>}
-        </> : <p className="mute">Create an order, or paste an order ID from a merchant payment link. Paying reserves full refund cover in the same transaction.</p>}
+        </> : <p className="mute">Use a seeded order, or paste an order ID from a merchant payment link. Paying reserves full refund cover in the same transaction.</p>}
       </Card>
     </div></main>;
 }
@@ -229,8 +232,8 @@ function Purchase(c: any) {
   const [evidence, setEvidence] = useState('');
   if (!p) return <main><div className="head"><h2>Purchase #{c.id}</h2></div><div className="grid"><Card title="Payment" w="w12"><p className="mute">{err || 'Reading payment from chain…'}</p></Card></div></main>;
   const status = statusName(p.status);
-  const isBuyer = p.buyer === c.pub, isMerchant = p.merchant === c.pub, seedMerchant = p.merchant === ACCOUNTS.seedMerchant;
-  const merchantSigner = isMerchant ? c.kp : seedMerchant ? operator('seedMerchant') : null;
+  const isBuyer = p.buyer === c.pub, isMerchant = p.merchant === c.pub;
+  const merchantSigner = isMerchant ? c.kp : null;
   const steps = ['Paid', 'Protected', 'Dispute window', 'Settled'];
   const at = status === 'Open' ? 1 : ['Disputed', 'Answered'].includes(status) ? 2 : 3;
   return <main><div className="head"><h2>Purchase #{c.id}</h2><span className="st">{status}</span></div>
@@ -261,11 +264,12 @@ function Purchase(c: any) {
           c.act('Claiming silent win…', () => write(c.kp, 'claim_silent_win', arg.u64(c.id)))}>Claim silent win</button>}
         {status === 'Answered' && <>
           <label className="f">Award to buyer (TESTUSD, 0 to {fmt(p.amount)})<input type="number" value={award} onChange={e => setAward(e.target.value)} /></label>
-          <button className="btn blue full" disabled={!!c.busy} onClick={() => c.act('Ruling…', () =>
-            write(operator(c.now <= Number(p.ruling_deadline) ? 'arbiter' : 'backup'), 'rule', arg.u64(c.id),
-              arg.addr(c.now <= Number(p.ruling_deadline) ? ACCOUNTS.arbiter : ACCOUNTS.backup), arg.i128(toUnits(award || '0'))))}>Rule as arbiter</button>
+          {(c.pub === p.arbiter || c.pub === p.backup_arbiter)
+            ? <button className="btn blue full" disabled={!!c.busy} onClick={() => c.act('Ruling…', () =>
+              write(c.kp, 'rule', arg.u64(c.id), arg.addr(c.pub), arg.i128(toUnits(award || '0'))))}>Rule as arbiter</button>
+            : <p className="mute">Only the named arbiter can rule, signing with a locally imported testnet key. If both arbiters miss their deadlines, the buyer is refunded in full from cover.</p>}
           {c.now > Number(p.backup_deadline) && <button className="btn full" disabled={!!c.busy} onClick={() =>
-            c.act('Claiming lapsed…', () => write(c.kp, 'claim_lapsed', arg.u64(c.id)))}>Claim lapsed</button>}</>}
+            c.act('Claiming lapsed…', () => write(c.kp, 'claim_lapsed', arg.u64(c.id)))}>Claim full refund, arbiters lapsed</button>}</>}
         {status === 'Open' && c.now > Number(p.dispute_deadline) && <button className="btn blue full" disabled={!!c.busy} onClick={() =>
           c.act('Closing payment…', () => write(c.kp, 'close_expired', arg.u64(c.id)))}>Close, release cover</button>}
         <Line a="Claimable by you" b={claimable != null ? money(claimable) : '…'} />
@@ -285,10 +289,6 @@ function Merchant(c: any) {
   const status = m ? statusName(m.status) : 'None';
   async function apply() {
     await c.act('Applying to vault…', async () => write(c.kp, 'apply', arg.u64(VAULT_ID), arg.addr(c.pub), await sha32('store-' + c.pub), arg.i128(toUnits(limit)), arg.i128(toUnits(bond))));
-    await c.act('Manager reviewing…', () => write(operator('manager'), 'review_application', arg.u64(VAULT_ID), arg.addr(ACCOUNTS.manager), arg.addr(c.pub)));
-    await c.act('Manager approving…', () => write(operator('manager'), 'approve_merchant', arg.u64(VAULT_ID), arg.addr(ACCOUNTS.manager), arg.addr(c.pub),
-      arg.i128(toUnits(limit)), arg.u32(TERMS.bondBps), arg.u32(TERMS.feeBps), arg.u64(TERMS.disputeWindow), arg.u64(TERMS.responseSecs), arg.u64(TERMS.rulingSecs),
-      arg.addr(ACCOUNTS.arbiter), arg.addr(ACCOUNTS.backup)));
   }
   const mine = orders?.filter(o => o.value.merchant === c.pub) || [];
   return <main><div className="head"><h2>Merchant</h2><span className="st">{status}</span></div>
@@ -296,8 +296,8 @@ function Merchant(c: any) {
       {!m || status === 'None' || status === 'Rejected' ? <Card title="Apply to Harbor Vault" w="w8">
         <label className="f">Requested limit (TESTUSD)<input type="number" value={limit} onChange={e => setLimit(e.target.value)} /></label>
         <label className="f">Bond you will post<input type="number" value={bond} onChange={e => setBond(e.target.value)} /></label>
-        <p className="mute">Terms: 20% bond per payment, 2% fee, {mins(TERMS.disputeWindow)} dispute window. Approval waits {mins(TERMS.disputeWindow + TERMS.responseSecs + 2 * TERMS.rulingSecs)} before activation so depositors can exit first.</p>
-        <button className="btn blue full" disabled={!!c.busy} onClick={apply}>Apply, manager reviews and approves</button>
+        <p className="mute">The vault manager reviews and approves with their own key, no manager secret ships here. Terms: 20% bond per payment, 2% fee, {mins(TERMS.disputeWindow)} dispute window. Approval waits {mins(TERMS.disputeWindow + TERMS.responseSecs + 2 * TERMS.rulingSecs)} before activation so depositors can exit first.</p>
+        <button className="btn blue full" disabled={!!c.busy} onClick={apply}>Apply to vault</button>
       </Card> : <Card title="Your merchant record" w="w8">
         <Line a="Status" b={status} /><Line a="Limit" b={money(m.limit)} /><Line a="Free bond" b={money(m.free_bond)} />
         <Line a="Room left" b={room != null ? money(room) : '…'} /><Line a="Losses counted" b={money(m.cumulative_losses)} />
@@ -380,13 +380,16 @@ function Manager(c: any) {
           <td data-label="Limit">{money(m.limit)}</td><td data-label="Free bond">{money(m.free_bond)}</td><td data-label="Losses">{money(m.cumulative_losses)}</td>
           <td data-label="New limit (TESTUSD)"><input style={{ width: 110 }} type="number" value={limit} onChange={e => setLimit(e.target.value)} /></td>
           <td data-label="Actions"><div className="row" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
+            {['Submitted', 'UnderReview'].includes(statusName(m.status)) && c.pub === ACCOUNTS.manager && <>
+              <button className="chip" disabled={!!c.busy} onClick={() => c.act('Reviewing…', () => write(c.kp, 'review_application', arg.u64(VAULT_ID), arg.addr(c.pub), arg.addr(a)))}>Review</button>
+              <button className="chip" disabled={!!c.busy} onClick={() => c.act('Approving…', () => write(c.kp, 'approve_merchant', arg.u64(VAULT_ID), arg.addr(c.pub), arg.addr(a), arg.i128(toUnits(limit)), arg.u32(TERMS.bondBps), arg.u32(TERMS.feeBps), arg.u64(TERMS.disputeWindow), arg.u64(TERMS.responseSecs), arg.u64(TERMS.rulingSecs), arg.addr(ACCOUNTS.arbiter), arg.addr(ACCOUNTS.backup)))}>Approve</button></>}
             {statusName(m.status) === 'Active'
-              ? <button className="chip" disabled={!!c.busy} onClick={() => c.act('Suspending…', () => write(operator('manager'), 'suspend_merchant', arg.u64(VAULT_ID), arg.addr(ACCOUNTS.manager), arg.addr(a)))}>Suspend</button>
-              : <button className="chip" disabled={!!c.busy} onClick={() => c.act('Resuming…', () => write(operator('manager'), 'resume_merchant', arg.u64(VAULT_ID), arg.addr(ACCOUNTS.manager), arg.addr(a)))}>Resume</button>}
-            <button className="chip" disabled={!!c.busy} onClick={() => c.act('Setting limit…', () => write(operator('manager'), 'set_limit', arg.u64(VAULT_ID), arg.addr(ACCOUNTS.manager), arg.addr(a), arg.i128(toUnits(limit))))}>Set limit</button>
+              ? <button className="chip" disabled={!!c.busy} onClick={() => c.act('Suspending…', () => write(c.kp, 'suspend_merchant', arg.u64(VAULT_ID), arg.addr(c.pub), arg.addr(a)))}>Suspend</button>
+              : <button className="chip" disabled={!!c.busy} onClick={() => c.act('Resuming…', () => write(c.kp, 'resume_merchant', arg.u64(VAULT_ID), arg.addr(c.pub), arg.addr(a)))}>Resume</button>}
+            <button className="chip" disabled={!!c.busy} onClick={() => c.act('Setting limit…', () => write(c.kp, 'set_limit', arg.u64(VAULT_ID), arg.addr(c.pub), arg.addr(a), arg.i128(toUnits(limit))))}>Set limit</button>
             <button className="chip" disabled={!!c.busy} onClick={() => c.act('Applying pending limit…', () => write(c.kp, 'apply_pending_limit', arg.u64(VAULT_ID), arg.addr(a)))}>Apply pending</button>
           </div></td></tr>)}</tbody></table></div> : <p className="mute">No merchants yet.</p> : <p className="mute">Reading merchants from chain…</p>}
-      <p className="mute" style={{ marginTop: 14 }}>Limit raises wait through the approval delay. Lowering and suspending are immediate.</p>
+      <p className="mute" style={{ marginTop: 14 }}>Limit raises wait through the approval delay. Lowering and suspending are immediate. Manager actions sign only with a locally imported manager testnet key, imported on the Account screen. No operator secret ships in this app.</p>
     </Card></div></main>;
 }
 
@@ -414,8 +417,10 @@ function Admin(c: any) {
         <Line a="Contract" b={short(CONTRACT_ID)} /><Line a="Token" b={data ? short(data.token) : '…'} /><Line a="Admin" b={data ? short(data.admin) : '…'} />
         <Line a="New payments" b={data ? data.paused ? 'Paused' : 'Running' : '…'} />
         <p className="mute" style={{ marginTop: 12 }}>Pause blocks new payments only. Disputes, refunds, claims and withdrawals keep working.</p>
-        <button className="btn blue full" disabled={!!c.busy || !data} onClick={() => c.act(data!.paused ? 'Resuming payments…' : 'Pausing payments…', () =>
-          write(operator('admin'), 'set_paused', arg.bool(!data!.paused)))}>{data?.paused ? 'Resume payments' : 'Pause payments'}</button>
+        {data && c.pub === data.admin
+          ? <button className="btn blue full" disabled={!!c.busy} onClick={() => c.act(data.paused ? 'Resuming payments…' : 'Pausing payments…', () =>
+            write(c.kp, 'set_paused', arg.bool(!data.paused)))}>{data.paused ? 'Resume payments' : 'Pause payments'}</button>
+          : <p className="mute">Only the contract admin can pause, signing with a locally imported testnet key. No admin secret ships in this app.</p>}
       </Card>
       <Card title="Proof">
         <p><a className="chip" href={explorerContract} target="_blank" rel="noreferrer">Contract on explorer</a></p>
@@ -427,7 +432,6 @@ function Admin(c: any) {
 
 function Account(c: any) {
   const [secret, setSecret] = useState('');
-  const [show, setShow] = useState(false);
   const { data: claimable } = useLive(() => read<bigint>('claimable_balance', arg.addr(c.pub)), [c.tick]);
   return <main><div className="head"><h2>Account</h2><span className="chip">Stellar testnet</span></div>
     <div className="grid">
@@ -436,17 +440,15 @@ function Account(c: any) {
         <Line a="Address" b={short(c.pub)} /><Line a="XLM for fees" b={c.bal ? fmtNum(c.bal.xlm) + ' XLM' : '…'} />
         <Line a="Claimable" b={claimable != null ? money(claimable) : '…'} />
         <div className="row" style={{ justifyContent: 'flex-start', marginTop: 16 }}>
-          <button className="btn blue" disabled={!!c.busy} onClick={() => c.act('Topping up…', async () => { await provision(c.kp, () => {}); })}>Top up from faucet</button>
+          <button className="btn blue" disabled={!!c.busy} onClick={() => c.act('Topping up…', async () => { await provision(c.kp, () => {}); })}>Claim faucet grant</button>
           {claimable != null && claimable > 0n && <button className="btn" disabled={!!c.busy} onClick={() => c.act('Claiming…', () => write(c.kp, 'claim', arg.addr(c.pub)))}>Claim {money(claimable)}</button>}
           <button className="chip" onClick={() => { navigator.clipboard?.writeText(c.pub); c.notify('Address copied', 'info'); }}>Copy address</button>
         </div>
       </Card>
       <Card title="Key">
-        <p className="mute">Your testnet secret lives in this browser only. Export it to use the same account elsewhere, or import another testnet secret.</p>
-        <button className="btn full" onClick={() => setShow(!show)}>{show ? 'Hide secret' : 'Show secret'}</button>
-        {show && <pre style={{ marginTop: 12 }}>{c.kp.secret()}</pre>}
-        <label className="f" style={{ marginTop: 16 }}>Import secret<input value={secret} onChange={e => setSecret(e.target.value)} placeholder="S…" /></label>
-        <button className="btn full" onClick={() => { try { c.setKp(importSecret(secret)); setSecret(''); } catch { c.notify('That secret is not valid', 'err'); } }}>Import</button>
+        <p className="mute">Testnet only. Your secret is stored in this browser local storage and never sent anywhere, but any script on this page could read it, so it must never hold real value. Never import a real account or a mainnet secret. Role actions, manager, arbiter and admin, work only after you locally import that role testnet key here.</p>
+        <label className="f" style={{ marginTop: 16 }}>Import testnet secret<input type="password" autoComplete="off" value={secret} onChange={e => setSecret(e.target.value)} placeholder="S…" /></label>
+        <button className="btn full" onClick={() => { try { c.setKp(importSecret(secret)); setSecret(''); } catch { c.notify('That secret is not valid', 'err'); } }}>Import testnet key</button>
       </Card>
     </div></main>;
 }

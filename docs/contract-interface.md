@@ -14,7 +14,7 @@ chain.
 
 | Method | Arguments | Returns | Auth |
 | --- | --- | --- | --- |
-| `init` | admin: Address, token: Address | `Result<(), Error>` | admin signs |
+| `__constructor` | admin: Address, token: Address | none, runs in deploy transaction | deployer |
 | `set_paused` | paused: bool | `Result<(), Error>` | admin signs |
 | `create_vault` | manager: Address, profile_hash: BytesN<32> | `Result<u64, Error>` | manager signs |
 | `deposit` | vault_id: u64, depositor: Address, amount: i128 | `Result<i128, Error>` | depositor signs |
@@ -38,7 +38,7 @@ chain.
 | `answer_dispute` | payment_id: u64, merchant: Address, evidence_hash: BytesN<32>, from_free_bond: bool | `Result<(), Error>` | merchant signs |
 | `claim_silent_win` | payment_id: u64 | `Result<i128, Error>` | anyone, after response deadline |
 | `rule` | payment_id: u64, arbiter: Address, award: i128 | `Result<(), Error>` | arbiter or backup arbiter signs, inside their ruling window |
-| `claim_lapsed` | payment_id: u64 | `Result<(), Error>` | anyone, after backup deadline |
+| `claim_lapsed` | payment_id: u64 | `Result<i128, Error>` full buyer refund | anyone, after backup deadline |
 | `voluntary_refund` | payment_id: u64, merchant: Address, amount: i128 | `Result<i128, Error>` | merchant signs |
 | `close_expired` | payment_id: u64 | `Result<(), Error>` | anyone, after dispute window |
 | `claim` | who: Address | `Result<i128, Error>` | recipient signs |
@@ -48,8 +48,15 @@ chain.
 
 Notes for frontend wiring:
 
-- `init` is a normal entry point, not a constructor. Deploy tooling must
-  call it immediately after deploy. It sets admin and token once.
+- The constructor sets admin and token inside the deploy transaction,
+  so there is no init call to front run.
+- `fund_faucet(funder, amount)` and `claim_faucet(who)`: one capped test
+  token claim per address from an accounted pool, never from vault
+  assets. Reads: `faucet_pool`, `faucet_claimed(who)`.
+- `approve_merchant` rejects arbiter or backup equal to merchant or
+  manager, and bounds terms: bond 500 to 10000 bps, fee 1 to 2000 bps,
+  dispute window 300 seconds to 60 days, response and ruling 180
+  seconds to 30 days. `pay` rejects buyer equal to merchant or arbiter.
 - `approve_merchant` returns the activation time. Cover starts only
   after that time, activation, bond posting, limit room and available
   vault money all hold.

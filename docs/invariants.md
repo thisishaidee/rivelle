@@ -24,7 +24,7 @@ names in `contracts/rivelle/src/test.rs`. Run them with
 | Dispute deposit is 5 percent of price rounded up, minimum 1 USDC, maximum 25 USDC, fixed in payment terms | `deposit_amount_is_clamped` | Deposits of 5 on 100 payments in dispute stories | Proved |
 | False claim costs the buyer deposit, merchant deposit returns, arbiter is paid | `false_claim_costs_the_deposit` | rule_no_refund plus arbiter and merchant claims | Proved |
 | Silent merchant loses in full after response deadline, buyer deposit returns | `silent_merchant_loses_in_full` | silent_win plus buyer claim of 105 | Proved |
-| Backup arbiter takes over after first ruling deadline. If both miss, claim lapses, deposits return, reserve releases with no refund | `backup_arbiter_then_lapse` | No testnet story | Proved by test |
+| Backup arbiter takes over after first ruling deadline. If both miss, buyer is refunded in full from reserve and deposits return | `backup_arbiter_then_lapse` | No testnet story | Proved by test |
 | Partial award splits arbiter cost between both sides, odd unit stays with owner | `bond_first_partial_award_splits_deposit_cost` | Full and zero awards proved on testnet. Partial split is test only | Proved by test |
 | Voluntary refund comes from merchant wallet, never reserve, releases vault cover first, full refund closes payment and returns deposits | `voluntary_refund_releases_vault_cover_first` | No testnet story | Proved by test |
 | Quiet dispute window closes with reserve released untouched | `close_expired_releases_reserve_untouched` | No testnet story. Proof payments all entered disputes or refusal | Proved by test |

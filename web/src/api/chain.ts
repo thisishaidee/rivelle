@@ -1,5 +1,6 @@
 import * as S from '@stellar/stellar-sdk';
 import config from './live-config.json';
+import { scanAll } from './paginate.mjs';
 
 export const CONTRACT_ID = config.contractId;
 export const TOKEN_ID = config.tokenId;
@@ -38,7 +39,9 @@ export function userKeypair(): S.Keypair {
   return S.Keypair.fromSecret(secret);
 }
 export function importSecret(secret: string) { const kp = S.Keypair.fromSecret(secret.trim()); localStorage.setItem(KEY, kp.secret()); return kp; }
-export const operator = (name: keyof typeof config.operatorSecrets) => S.Keypair.fromSecret(config.operatorSecrets[name]);
+/* No operator secret ships in this client. Manager, arbiter, admin and
+   seed merchant actions sign only when the visitor has locally imported
+   that role testnet key on the Account screen. */
 
 async function send(signer: S.Keypair, ops: S.xdr.Operation[], classic = false): Promise<{ hash: string; ret: unknown }> {
   const account = await server.getAccount(signer.publicKey());
@@ -94,23 +97,15 @@ export async function provision(kp: S.Keypair, onStep: (s: string) => void) {
   }
   bal = await balances(pub);
   if (Number(bal.usd) < 100) {
-    onStep('Sending 1,000 TESTUSD from the testnet faucet…');
-    await send(operator('faucet'), [S.Operation.payment({ destination: pub, asset, amount: '1000' })], true);
+    onStep('Claiming 1,000 TESTUSD from the contract faucet…');
+    try { await write(kp, 'claim_faucet', addr(pub)); }
+    catch { /* already claimed, or pool empty: balance check below tells the truth */ }
   }
   return balances(pub);
 }
 
-/* ---- scans: sequential ids, direct reads (indexer by RPC) ---- */
-async function scan<T>(fn: string, max = 60): Promise<{ id: number; value: T }[]> {
-  const out: { id: number; value: T }[] = [];
-  for (let start = 1; start <= max; start += 10) {
-    const batch = await Promise.allSettled(Array.from({ length: 10 }, (_, i) => read<T>(fn, u64(start + i))));
-    let misses = 0;
-    batch.forEach((r, i) => { if (r.status === 'fulfilled') out.push({ id: start + i, value: r.value }); else misses++; });
-    if (misses === 10) break;
-  }
-  return out;
-}
-export const scanOrders = () => scan<any>('get_order');
-export const scanPayments = () => scan<any>('get_payment');
+/* ---- scans: sequential ids, paginated until a full batch misses,
+   so order and payment 61 and beyond still appear ---- */
+export const scanOrders = () => scanAll<any>(id => read<any>('get_order', arg.u64(id)));
+export const scanPayments = () => scanAll<any>(id => read<any>('get_payment', arg.u64(id)));
 export const statusName = (s: any) => Array.isArray(s) ? s[0] : String(s ?? '');

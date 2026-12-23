@@ -1,6 +1,12 @@
 # Testnet accounts
 
-Public addresses only. Secret keys live in the ignored local .stellar folder and are never committed or printed. All accounts funded with testnet XLM from Friendbot on Dec 22, 2026.
+Public addresses only for the Dec 22, 2026 proof run. Those proof
+secrets live in an ignored local folder. Current live operator accounts
+are listed in docs/deployments.md and web/src/api/live-config.json,
+public addresses only; their secrets live only in the ignored local
+scripts/.live-keys.json. Earlier live operator secrets that shipped in
+the client before the Dec 23, 2026 audit are burned and rotated, never
+reuse them. No current secret is committed or printed.
 
 - deployer: GCDSD4BCF5T3BP55BJVRJZVTZESON7SGOSQEIDBJT4X2QD3NCBZTWMTF
 - manager: GCITE4U6QG4TRJNQDRPGSYNVV2IILKIBBR4MO4Q4NCDUYPSHCQY4L6GX

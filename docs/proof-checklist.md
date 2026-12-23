@@ -5,7 +5,7 @@ Contest: Stellar Hacks Full Orbit. Deadline Dec 29, 2026 at 9pm Lagos time. Judg
 ## Done and verified
 
 - Contest rules, deadline and judging weights locked in docs/contest.md.
-- Web simulation engine tests: 29 pass. Run cd web and node --test engine.test.js.
+- Contract tests: 25 pass. Run cd contracts and cargo test. Web build: cd web and npm run build.
 - CCTP spike tests: 37 pass. Run cd spikes/cctp and node --test.
 - CCTP, passkey and Blend facts verified from official Circle and Stellar docs in docs/cctp-passkey-notes.md.
 - Seven testnet accounts funded with Friendbot XLM. Public addresses in docs/testnet-accounts.md.
@@ -52,7 +52,7 @@ Real Stellar testnet values from the Dec 22, 2026 proof run. Demo token TESTUSD 
 
 ## Open decisions for Haidee
 
-- Contributor Shay xn, GitHub devshaydez. Public repo: https://github.com/thisishaidee/rivelle. Push approved by Haidee on Dec 22, 2026.
+- Contributor shaydez, GitHub devshaydez. Public repo: https://github.com/thisishaidee/rivelle. Push approved by Haidee on Dec 22, 2026.
 - Phone preview route once the web demo needs her eyes.
 - Public deploy and submission approvals, each separate.
 - Product name Rivelle locked by Haidee on Dec 22, 2026, collision risk noted in docs/decisions.md.

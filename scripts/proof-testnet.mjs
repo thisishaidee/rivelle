@@ -101,19 +101,18 @@ async function main() {
   const wasmHash = Buffer.from(up.ret);
   const salt = randomBytes(32);
   const dep = await send("deploy_contract", K.deployer, [
-    Operation.createCustomContract({ address: Address.fromString(A.deployer), wasmHash, salt }),
+    Operation.createCustomContract({ address: Address.fromString(A.deployer), wasmHash, salt, constructorArgs: [addr(A.deployer), addr(tokenId)] }),
   ]);
   const contractId = Address.fromScVal(dep.raw.returnValue).toString();
   say(`contract=${contractId}`);
   const C = (fn, ...args) => call(contractId, fn, ...args);
-  await send("init", K.deployer, [C("init", addr(A.deployer), addr(tokenId))]);
 
   const vault = (await send("create_vault", K.manager, [C("create_vault", addr(A.manager), bytes32("rivelle-demo-vault"))])).ret;
   await send("deposit", K.depositor, [C("deposit", u64(vault), addr(A.depositor), i128(1000n * U))]);
   await send("apply", K.merchant, [C("apply", u64(vault), addr(A.merchant), bytes32("demo-store"), i128(170n * U), i128(200n * U))]);
   await send("review", K.manager, [C("review_application", u64(vault), addr(A.manager), addr(A.merchant))]);
   const activation = (await send("approve", K.manager, [C("approve_merchant", u64(vault), addr(A.manager), addr(A.merchant),
-    i128(170n * U), u32(2000), u32(200), u64(180), u64(60), u64(30), addr(A.arbiter), addr(A.backup))])).ret;
+    i128(170n * U), u32(2000), u32(200), u64(300), u64(180), u64(180), addr(A.arbiter), addr(A.backup))])).ret;
   say(`activation_time=${activation}`);
   await send("post_bond", K.merchant, [C("post_bond", u64(vault), addr(A.merchant), i128(200n * U))]);
   await send("activate_too_early_refused", K.merchant, [C("activate_merchant", u64(vault), addr(A.merchant))], true);

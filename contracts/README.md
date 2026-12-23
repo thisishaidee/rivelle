@@ -21,9 +21,12 @@ cargo, as soroban-sdk 28 and later require the CLI spec step.
 
 ## Entry points
 
-Setup and admin: `init(admin, token)`, `set_paused(paused)`, `get_admin`,
-`get_token`, `is_paused`. Pause blocks new payments only. Call `init` right
-after deploy; the token is the USDC Stellar Asset Contract address.
+Setup and admin: constructor `__constructor(admin, token)` runs inside
+the deploy transaction, so admin and token cannot be front run.
+`set_paused(paused)`, `get_admin`, `get_token`, `is_paused`. Pause blocks
+new payments only. The token is the USDC Stellar Asset Contract address.
+Test token faucet: `fund_faucet(funder, amount)`, `claim_faucet(who)`
+once per address, `faucet_pool`, `faucet_claimed(who)`.
 
 Vault: `create_vault(manager, profile_hash)`, `deposit(vault, depositor,
 amount)`, `withdraw(vault, depositor, shares)`,
@@ -40,7 +43,7 @@ Orders and disputes: `create_order(vault, merchant, amount, reference_hash,
 expiry)`, `pay(order, buyer)`, `open_dispute(payment, buyer, evidence_hash)`,
 `answer_dispute(payment, merchant, evidence_hash, from_free_bond)`,
 `claim_silent_win(payment)`, `rule(payment, arbiter, award)`,
-`claim_lapsed(payment)`, `voluntary_refund(payment, merchant, amount)`,
+`claim_lapsed(payment)` refunds the buyer in full when both arbiters miss, `voluntary_refund(payment, merchant, amount)`,
 `close_expired(payment)`, `claim(who)` for claimable refunds and arbiter pay.
 
 Reads: `get_vault`, `get_merchant`, `get_order`, `get_payment`,

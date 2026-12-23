@@ -161,8 +161,9 @@ deadline second; the follow up actions open after it.
   the merchant deposit pays the arbiter and the buyer deposit returns; partial
   award means each side forfeits half its deposit to the arbiter and gets
   half back, with the odd unit of an uneven deposit staying with its owner.
-- `claim_lapsed` by anyone after the backup deadline with no ruling: both
-  deposits return in full and the reserve releases with no refund.
+- `claim_lapsed` by anyone after the backup deadline with no ruling:
+  buyer refunded in full from reserve, bond first then vault, both
+  deposits return in full. Arbiter failure never costs the buyer.
 - `voluntary_refund` by the merchant from their own wallet any time before
   settlement. It releases vault cover first, then bond cover, credits the
   buyer, and a full refund of the amount still refundable closes the payment
@@ -179,7 +180,8 @@ PausedChanged, VaultCreated, Deposited, Withdrawn, ExitRequested, ExitClaimed,
 ApplicationSubmitted, ApplicationReviewed, MerchantApproved, MerchantRejected,
 MerchantActivated, MerchantSuspended, LimitChanged, LimitPending, BondPosted,
 BondWithdrawn, OrderCreated, PaymentMade, DisputeOpened, DisputeAnswered,
-Ruled, SilentWin, ClaimLapsed, VoluntaryRefund, PaymentClosed, ClaimWithdrawn.
+Ruled, SilentWin, ClaimLapsed, VoluntaryRefund, PaymentClosed, ClaimWithdrawn,
+FaucetFunded, FaucetClaimed.
 Ids a reader filters by are topics; amounts and resulting state are data.
 
 ## Tests
