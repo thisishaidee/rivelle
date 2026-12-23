@@ -20,7 +20,7 @@ Contract core, contracts/:
 - Owner: open for the contributor to claim, or Haidee to assign.
 
 Web app, web/:
-- Phone first frontend, checkout payment link, merchant page, manager page, proof runner. Status: live at https://rivelle-live.vercel.app/, wired end to end to contract CD63A4W5HKBA7NYG5CZDV5ADGU2634TPND2YC63AXAUCMYCKQZNV3AE7 with live reads and signed writes, no placeholder figures. Browser accounts sign with testnet keypairs in local storage; passkey checkout is roadmap.
+- Phone first frontend, checkout payment link, merchant page, manager page, proof runner. Status: live at https://rivelle-live.vercel.app/, wired end to end to contract CB42AU5MYRQZW6SRRFGTDJH2Y7ZITMVOYERVQIMSEMRWZDZV6FZG4TIC with live reads and signed writes, no placeholder figures. Browser accounts sign with testnet keypairs in local storage; passkey checkout is roadmap.
 - Next: phone test fixes and submission packet. Passkey and CCTP stay roadmap.
 - Owner: contributor, Shay xn.
 
