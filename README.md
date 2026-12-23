@@ -51,6 +51,18 @@ comparison: docs/economics.md.
 Expected final line: `verified 42 of 42`. The script reads
 docs/proof-run.log and checks every recorded hash on Stellar testnet RPC.
 
+Honest limits beside this proof: the 42 transactions ran on the older
+proof contract below. They do not prove the new term minimums or the
+arbiter lapse rule on the live contract, those rest on unit tests.
+The vault drain by a dishonest manager is slower now, not closed: with
+separate addresses for merchant, buyer and arbiters it can still run in
+about 17 minutes on demo terms, because the 14 minute approval delay is
+a demo term and far too short for a real depositor exit. Real terms
+need a delay depositors can actually act inside. Arbiter silence now
+means a full refund to the buyer, so a false claim wins if neither
+arbiter rules. That protects buyers from silent arbiters and costs the
+vault when arbiters sleep, stated openly.
+
 - Proof contract: `CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG`
   on Stellar testnet. Explorer:
   https://stellar.expert/explorer/testnet/contract/CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG

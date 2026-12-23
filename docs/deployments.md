@@ -36,6 +36,17 @@ The proof run below stays on the earlier proof contract, untouched.
 Verify it with no keys: `cd scripts && node verify-proof.mjs`.
 Expected final line: `verified 42 of 42`.
 
+Honest limits beside this proof: these 42 transactions ran on the older
+proof contract. They do not prove the new term minimums or the arbiter
+lapse rule on the live contract, those rest on unit tests. The vault
+drain by a dishonest manager is slower now, not closed: separate
+addresses for merchant, buyer and arbiters can still run it in about
+17 minutes on demo terms, because the 14 minute approval delay is a
+demo term and far too short for a real depositor exit. Arbiter silence
+now means a full refund, so a false claim wins if neither arbiter
+rules. That tradeoff protects buyers from silent arbiters and costs
+the vault when arbiters sleep.
+
 ### Proof network and contract
 
 - Network: Stellar testnet
