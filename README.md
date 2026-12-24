@@ -19,8 +19,8 @@ The live app is wired end to end to this contract. Browser accounts are
 testnet keypairs in local storage, funded by Friendbot and a one time
 claim from the contract faucet pool. No operator secret ships in the
 client or this repo: manager, arbiter and admin actions sign only with
-a role testnet key locally imported by its holder. Checkout pays 30 seeded
-seed merchant orders of 45 TESTUSD expiring Mar 23, 2027.
+a role testnet key locally imported by its holder. Checkout pays the seeded seed merchant orders
+remaining, 45 TESTUSD each, expiring Mar 23, 2027.
 Every screen reads live contract state. Run log:
 docs/live-run.txt. Reprove it with local operator keys:
 `node scripts/e2e-live.mjs`.

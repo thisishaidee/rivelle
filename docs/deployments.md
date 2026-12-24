@@ -15,8 +15,8 @@ orders. The recorded 42 transaction proof run below is unchanged.
 - Live Rivelle contract: `CB42AU5MYRQZW6SRRFGTDJH2Y7ZITMVOYERVQIMSEMRWZDZV6FZG4TIC`
 - Contract explorer: https://stellar.expert/explorer/testnet/contract/CB42AU5MYRQZW6SRRFGTDJH2Y7ZITMVOYERVQIMSEMRWZDZV6FZG4TIC
 - Live TESTUSD token SAC: `CAZNAXRMSSWYWWZ3LYEM664ORVCZUBRQB4CFIXYQOMQRI74JNZ6AJVTX`
-- Vault 1 seeded with 20,000 TESTUSD, seed merchant active, 30 seeded
-  orders of 45 TESTUSD expiring Mar 23, 2027, 90 days after deploy, so
+- Vault 1 seeded with 20,000 TESTUSD, seed merchant active, seeded orders
+  remaining of 45 TESTUSD each expiring Mar 23, 2027, 90 days after deploy, so
   judges can pay through and after the contest window. Contract faucet
   pool funded with 200,000 TESTUSD for one 1,000 TESTUSD claim per
   address.
