@@ -12,7 +12,12 @@ export const explorerContract = `https://stellar.expert/explorer/testnet/contrac
 const server = new S.rpc.Server('https://soroban-testnet.stellar.org');
 const PASS = S.Networks.TESTNET;
 export const U = 10_000_000n;
-export const toUnits = (v: string | number) => BigInt(Math.round(Number(v) * 1e7));
+export function toUnits(v: string | number): bigint {
+  const s = String(v).trim(); if (!/^-?\d*(\.\d*)?$/.test(s) || s === '' || s === '.' || s === '-') return 0n;
+  const neg = s.startsWith('-'); const [w, f = ''] = s.replace('-', '').split('.');
+  const units = BigInt(w || '0') * U + BigInt((f + '0000000').slice(0, 7));
+  return neg ? -units : units;
+}
 export function fmt(v: bigint | number | string): string {
   const n = BigInt(v); const neg = n < 0n; const a = neg ? -n : n;
   const cents = (a + 50_000n) / 100_000n; // round to exactly 2 decimals
@@ -98,8 +103,7 @@ export async function provision(kp: S.Keypair, onStep: (s: string) => void) {
   bal = await balances(pub);
   if (Number(bal.usd) < 100) {
     onStep('Claiming 1,000 TESTUSD from the contract faucet…');
-    try { await write(kp, 'claim_faucet', addr(pub)); }
-    catch { /* already claimed, or pool empty: balance check below tells the truth */ }
+    await write(kp, 'claim_faucet', addr(pub)); // honest failure: already claimed or pool empty throws
   }
   return balances(pub);
 }

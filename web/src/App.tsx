@@ -87,7 +87,7 @@ export default function App() {
       notify(m.includes('Error(Contract') ? 'Contract refused: ' + (m.match(/Error\(Contract, #(\d+)\)/)?.[0] || m.slice(0, 120)) : m.slice(0, 160), 'err');
     } finally { setBusy(''); }
   }
-  const ctx = { kp, pub, bal, busy, act, now, tick, setKp, refreshBal, notify };
+  const ctx = { kp, pub, bal, busy, act, now, tick, setKp, refreshBal, notify, bump: () => setTick(t => t + 1) };
   const [page, param] = route.split('/');
   const pages: Record<string, any> = {
     home: <Home {...ctx} />, checkout: <Checkout {...ctx} orderId={param} />, purchases: <Purchases {...ctx} />,
@@ -122,11 +122,12 @@ function useLive<T>(fn: () => Promise<T>, deps: any[] = []) {
 }
 
 function Home(c: any) {
-  const { data } = useLive(async () => {
-    const [vault, cover, payments, paused] = await Promise.all([
+  const { data, err } = useLive(async () => {
+    const [vault, cover, payments, paused, orders, faucet] = await Promise.all([
       read<any>('get_vault', arg.u64(VAULT_ID)), read<bigint>('available_cover', arg.u64(VAULT_ID)),
-      scanPayments(), read<boolean>('is_paused')]);
-    return { vault, cover, payments, paused };
+      scanPayments(), read<boolean>('is_paused'), scanOrders(), read<bigint>('faucet_pool')]);
+    const seededLeft = orders.filter(o => o.value.merchant === ACCOUNTS.seedMerchant && !Number(o.value.payment_id) && Number(o.value.expiry) > nowS()).length;
+    return { vault, cover, payments, paused, seededLeft, faucet, incomplete: !!((payments as any).incomplete || (orders as any).incomplete) };
   }, [c.tick]);
   const open = data?.payments.filter(p => ['Open', 'Disputed', 'Answered'].includes(statusName(p.value.status))).length;
   return <>
@@ -143,7 +144,7 @@ function Home(c: any) {
         <button className="btn" onClick={() => go('merchant')}>Sell with Rivelle</button>
         <button className="btn" onClick={() => go('vault')}>Fund the vault</button>
       </div>
-      <small>{data ? `${plural(data.payments.length, 'payment')} on chain · ${open} still protected · new payments ${data.paused ? 'paused' : 'running'}` : 'Loading live contract state…'}</small>
+      <small>{data ? `${data.incomplete ? 'At least ' : ''}${plural(data.payments.length, 'payment')} on chain · ${open} still protected · new payments ${data.paused ? 'paused' : 'running'} · ${data.seededLeft} seeded orders left · faucet pool ${fmt(data.faucet)} TESTUSD${data.incomplete ? ' · some records could not be read, counts may be incomplete' : ''}` : err ? 'Could not read live contract state. Check connection and refresh.' : 'Loading live contract state…'}</small>
       <div className="float" style={{ left: '3%', bottom: -6, transform: 'rotate(4deg)' }}><b>Cover for 100.00 TESTUSD</b><div>Merchant bond, 20.00 TESTUSD<p className="bar" style={{ width: '20%', ['--c' as any]: 'var(--pink)' }} /><br />Cover vault, 80.00 TESTUSD<p className="bar" style={{ width: '80%', ['--c' as any]: 'var(--green)' }} /></div></div>
       <div className="float" style={{ right: '4%', bottom: -6, transform: 'rotate(-4deg)' }}><b>If you dispute</b><div>The merchant answers, then an arbiter decides. A backup arbiter steps in if needed.</div></div>
     </section>
@@ -176,33 +177,57 @@ function Checkout(c: any) {
   useEffect(() => { setOrderId(c.orderId || ''); }, [c.orderId]);
   const orderValid = validId(orderId);
   const { data: order, err: orderErr } = useLive(async () => orderValid ? read<any>('get_order', arg.u64(Number(orderId))) : null, [orderId, c.tick]);
-  const { data: merchant } = useLive(async () => read<any>('get_merchant', arg.u64(VAULT_ID), arg.addr(order?.merchant || ACCOUNTS.seedMerchant)), [order, c.tick]);
-  const { data: cover } = useLive(() => read<bigint>('available_cover', arg.u64(VAULT_ID)), [c.tick]);
+  const merchantAddr = order ? order.merchant : (!orderId ? ACCOUNTS.seedMerchant : null);
+  const vaultId = order ? Number(order.vault_id) : VAULT_ID;
+  const { data: merchant, err: merchantErr } = useLive(async () => merchantAddr ? read<any>('get_merchant', arg.u64(vaultId), arg.addr(merchantAddr)) : null, [merchantAddr, vaultId, c.tick]);
+  const { data: cover } = useLive(() => read<bigint>('available_cover', arg.u64(vaultId)), [vaultId, c.tick]);
+  const { data: paused } = useLive(() => read<boolean>('is_paused'), [c.tick]);
+  const { data: seeded } = useLive(async () => { const o = await scanOrders(); return { left: o.filter(x => x.value.merchant === ACCOUNTS.seedMerchant && !Number(x.value.payment_id) && Number(x.value.expiry) > nowS()).length, incomplete: !!(o as any).incomplete }; }, [c.tick]);
+  async function pickSeeded() {
+    const orders = await scanOrders(); setScanWarn(!!(orders as any).incomplete);
+    return orders.find(o => o.value.merchant === ACCOUNTS.seedMerchant && !Number(o.value.payment_id) && Number(o.value.expiry) > nowS());
+  }
   async function createAndPay() {
     const r = await c.act('Finding a seeded order…', async () => {
-      const orders = await scanOrders(); setScanWarn(!!(orders as any).incomplete);
-      const open = orders.find(o => o.value.merchant === ACCOUNTS.seedMerchant && !Number(o.value.payment_id) && Number(o.value.expiry) > nowS());
+      const open = await pickSeeded();
       if (!open) throw new Error('Seeded orders are used up. A merchant can create a fresh payment link.');
       return { hash: '', ret: open.id };
     });
-    if (r?.ret != null) { setOrderId(String(r.ret)); }
+    if (r?.ret != null) setOrderId(String(r.ret));
   }
+  const expired = order ? Number(order.expiry) <= c.now : false;
+  const paid = order ? !!Number(order.payment_id) : false;
+  const balanceUnits = c.bal ? toUnits(c.bal.usd) : null;
+  const lowBalance = order && balanceUnits != null && balanceUnits < BigInt(order.amount);
+  const lowCover = order && merchant && cover != null && cover < BigInt(order.amount) - (BigInt(order.amount) * BigInt(merchant.bond_bps) + 9999n) / 10000n;
+  const lowBond = order && merchant && BigInt(merchant.free_bond) < (BigInt(order.amount) * BigInt(merchant.bond_bps) + 9999n) / 10000n;
+  const payBlocked = !order || paid || expired || paused || lowBalance || lowCover || lowBond || !!merchantErr || !merchant;
   async function pay() {
     if (!orderValid) { c.notify('Enter a valid order ID', 'err'); return; }
     const r = await c.act('Paying with cover…', () => write(c.kp, 'pay', arg.u64(Number(orderId)), arg.addr(c.pub)));
-    if (r?.ret != null) go('purchase/' + String(r.ret));
+    if (r?.ret != null) { go('purchase/' + String(r.ret)); return; }
+    // Race or refusal: re-read, explain plainly, offer next seeded order.
+    try {
+      const fresh = await read<any>('get_order', arg.u64(Number(orderId)));
+      c.bump();
+      if (Number(fresh.payment_id)) c.notify('That order was just paid by someone else. Picking the next seeded order.', 'err');
+      else if (Number(fresh.expiry) <= nowS()) c.notify('That order has expired. Picking a fresh seeded order.', 'err');
+      else c.notify('Payment was refused. Check balance, cover and merchant bond, then retry.', 'err');
+      if (fresh.merchant === ACCOUNTS.seedMerchant) { const next = await pickSeeded(); if (next && String(next.id) !== orderId) setOrderId(String(next.id)); }
+    } catch { c.notify('Payment failed and the order could not be re-read. Refresh to retry.', 'err'); }
   }
   return <main><div className="head"><h2>Checkout</h2><span className="chip">Balance {c.bal ? fmtNum(c.bal.usd) : '…'} TESTUSD</span></div>
     <div className="pay">
       <Card title={order && order.merchant !== ACCOUNTS.seedMerchant ? 'Order merchant terms' : 'Pay the seed store'}>
-        {scanWarn && <Incomplete />}
-        <p className="mute">{order && order.merchant !== ACCOUNTS.seedMerchant ? 'Terms below belong to the merchant on this order.' : 'Seeded testnet orders of 45.00 TESTUSD, created by the seed merchant at deploy time. No merchant secret ships in this app.'}</p>
-        <Line a="Merchant" b={short(order?.merchant || ACCOUNTS.seedMerchant)} />
-        <Line a="Dispute window" b={merchant ? `${mins(Number(merchant.dispute_window))} after payment` : '…'} />
+        {(scanWarn || seeded?.incomplete) && <Incomplete />}
+        <p className="mute">{orderId && !order ? 'Loading this order. Terms appear once it reads, no seed store terms are shown for another order.' : order && order.merchant !== ACCOUNTS.seedMerchant ? 'Terms below belong to the merchant on this order.' : `Seeded testnet orders of 45.00 TESTUSD, created by the seed merchant at deploy time. ${seeded ? seeded.left + ' seeded orders left. ' : ''}No merchant secret ships in this app.`}</p>
+        <Line a="Merchant" b={merchantAddr ? short(merchantAddr) : '…'} />
+        <Line a="Vault" b={order ? '#' + vaultId : '#' + VAULT_ID} />
+        <Line a="Dispute window" b={merchant ? `${mins(Number(merchant.dispute_window))} after payment` : merchantErr ? 'Could not read merchant terms' : '…'} />
         <Line a="Arbiter" b={merchant ? short(merchant.arbiter) : '…'} />
         <Line a="Backup arbiter" b={merchant ? short(merchant.backup_arbiter) : '…'} />
         <Line a="Cover available" b={cover != null ? money(cover) : '…'} />
-        <button className="btn blue full" disabled={!!c.busy} onClick={createAndPay}>Use a seeded order</button>
+        <button className="btn blue full" disabled={!!c.busy || seeded?.left === 0} onClick={createAndPay}>{seeded?.left === 0 ? 'Seeded orders used up' : 'Use a seeded order'}</button>
       </Card>
       <Card title="Pay an order">
         <label className="f">Order ID<input value={orderId} onChange={e => setOrderId(e.target.value)} placeholder="From a payment link" /></label>
@@ -210,10 +235,15 @@ function Checkout(c: any) {
           <div className="big">{fmt(order.amount)} <small>TESTUSD</small></div>
           <Line a="Merchant" b={short(order.merchant)} />
           <Line a="Expires" b={`${new Date(Number(order.expiry) * 1000).toLocaleString()} (${left(Number(order.expiry), c.now)})`} />
-          <Line a="Status" b={Number(order.payment_id) ? 'Paid, payment ' + order.payment_id : 'Unpaid'} />
-          {Number(order.payment_id)
+          <Line a="Status" b={paid ? 'Paid, payment ' + order.payment_id : expired ? 'Expired' : 'Unpaid'} />
+          {paused && <p className="warn">New payments are paused right now.</p>}
+          {lowBalance && <p className="warn">Your balance is below this order amount.</p>}
+          {lowCover && <p className="warn">Vault cover available is below what this order needs.</p>}
+          {lowBond && <p className="warn">Merchant free bond is below what this order needs.</p>}
+          {merchantErr && <p className="warn">Merchant terms could not be read, so paying is held. Refresh to retry.</p>}
+          {paid
             ? <button className="btn blue full" onClick={() => go('purchase/' + order.payment_id)}>View purchase</button>
-            : <button className="btn blue full" disabled={!!c.busy} onClick={pay}>Pay {money(order.amount)}</button>}
+            : <button className="btn blue full" disabled={!!c.busy || payBlocked} onClick={pay}>{expired ? 'Order expired' : 'Pay ' + money(order.amount)}</button>}
         </> : <p className="mute">Use a seeded order, or paste an order ID from a merchant payment link. Paying reserves full refund cover in the same transaction.</p>}
       </Card>
     </div></main>;
@@ -269,10 +299,10 @@ function Purchase(c: any) {
         {status === 'Open' && isBuyer && <button className="btn blue full" disabled={!!c.busy} onClick={async () =>
           c.act('Opening dispute…', async () => write(c.kp, 'open_dispute', arg.u64(Number(c.id)), arg.addr(c.pub), await sha32(evidence || 'dispute-' + c.id)))}>Open dispute, deposit {money(p.deposit_amount)}</button>}
         {['Open', 'Disputed', 'Answered'].includes(status) && merchantSigner && <>
-          <label className="f">Voluntary refund (TESTUSD)<input type="number" value={refundAmt} onChange={e => setRefundAmt(e.target.value)} placeholder={'Enter amount, up to ' + fmt(p.amount)} /></label>
-          <p className="mute">Enter a refund amount first. An empty field will not refund.</p>
-          <button className="btn full" disabled={!!c.busy || refundAmt.trim() === '' || !(Number(refundAmt) > 0) || toUnits(refundAmt) > BigInt(p.amount)} onClick={() => {
-            if (!confirm(`Refund ${Number(refundAmt).toFixed(2)} TESTUSD to the buyer from your wallet?`)) return;
+          <label className="f">Voluntary refund (TESTUSD)<input type="number" step="0.0000001" value={refundAmt} onChange={e => setRefundAmt(e.target.value)} placeholder={'Enter amount, up to ' + exactUnits(BigInt(p.amount) - BigInt(p.voluntary_refunded))} /></label>
+          <p className="mute">Enter a refund amount first. Empty or below 0.0000001 will not refund. Remaining refundable {exactUnits(BigInt(p.amount) - BigInt(p.voluntary_refunded))} TESTUSD.</p>
+          <button className="btn full" disabled={!!c.busy || toUnits(refundAmt) <= 0n || toUnits(refundAmt) > BigInt(p.amount) - BigInt(p.voluntary_refunded)} onClick={() => {
+            if (!confirm(`Refund exactly ${exactUnits(toUnits(refundAmt))} TESTUSD to the buyer from your wallet?`)) return;
             c.act('Refunding…', () => write(merchantSigner, 'voluntary_refund', arg.u64(Number(c.id)), arg.addr(p.merchant), arg.i128(toUnits(refundAmt))));
           }}>Refund buyer from your wallet</button></>}
         {status === 'Disputed' && merchantSigner && (() => { const fromBond = merchantRec ? BigInt(merchantRec.free_bond) >= BigInt(p.deposit_amount) : true; return <>
@@ -282,13 +312,13 @@ function Purchase(c: any) {
         {status === 'Disputed' && c.now > Number(p.response_deadline) && <button className="btn blue full" disabled={!!c.busy} onClick={() =>
           c.act('Claiming silent win…', () => write(c.kp, 'claim_silent_win', arg.u64(Number(c.id))))}>Claim silent win</button>}
         {status === 'Answered' && <>
-          <label className="f">Award to buyer (TESTUSD, 0 to {fmt(p.amount)})<input type="number" value={award} onChange={e => setAward(e.target.value)} /></label>
+          <label className="f">Award to buyer (TESTUSD, 0 to {exactUnits(BigInt(p.amount))})<input type="number" step="0.0000001" value={award} onChange={e => setAward(e.target.value)} /></label>
           {(c.pub === p.arbiter || c.pub === p.backup_arbiter)
             ? <><p className="mute">Enter an award first. Award 0 rules against the buyer, and the buyer deposit goes to the arbiter.</p>
-              <button className="btn blue full" disabled={!!c.busy || award.trim() === '' || !(Number(award) >= 0) || toUnits(award) > BigInt(p.amount)} onClick={() => {
-                const a = Number(award);
-                const loser = a === 0 ? 'Buyer loses the dispute deposit to the arbiter.' : toUnits(award) >= BigInt(p.amount) ? 'Merchant loses the dispute deposit to the arbiter.' : 'Dispute deposits split the arbiter cost.';
-                if (!confirm(`Rule award ${a.toFixed(2)} TESTUSD to the buyer? ${loser}`)) return;
+              <button className="btn blue full" disabled={!!c.busy || award.trim() === '' || toUnits(award) < 0n || (toUnits(award) === 0n && Number(award) !== 0) || toUnits(award) > BigInt(p.amount)} onClick={() => {
+                const units = toUnits(award);
+                const loser = units === 0n ? 'Buyer loses the dispute deposit to the arbiter.' : units >= BigInt(p.amount) ? 'Merchant loses the dispute deposit to the arbiter.' : 'Dispute deposits split the arbiter cost.';
+                if (!confirm(`Rule award exactly ${exactUnits(units)} TESTUSD to the buyer? ${loser}`)) return;
                 c.act('Ruling…', () => write(c.kp, 'rule', arg.u64(Number(c.id)), arg.addr(c.pub), arg.i128(toUnits(award))));
               }}>Rule as arbiter</button></>
             : <p className="mute">Only the named arbiter can rule, signing with a locally imported testnet key. If both arbiters miss their deadlines, the buyer is refunded in full from cover.</p>}
@@ -305,9 +335,10 @@ function Purchase(c: any) {
 }
 
 function Merchant(c: any) {
-  const { data: m, err } = useLive(() => read<any>('get_merchant', arg.u64(VAULT_ID), arg.addr(c.pub)).catch(() => null), [c.tick]);
+  const { data: mWrap } = useLive(async () => { try { return { m: await read<any>('get_merchant', arg.u64(VAULT_ID), arg.addr(c.pub)), rpcError: false }; } catch (e: any) { return { m: null, rpcError: !String(e.message || e).includes('#7') }; } }, [c.tick]);
+  const m = mWrap?.m; const merchantRpcError = !!mWrap?.rpcError;
   const { data: room } = useLive(() => m ? read<bigint>('merchant_room', arg.u64(VAULT_ID), arg.addr(c.pub)) : Promise.resolve(null), [m, c.tick]);
-  const { data: orders } = useLive(() => scanOrders(), [c.tick]);
+  const { data: orders, err: ordersErr } = useLive(() => scanOrders(), [c.tick]);
   const [limit, setLimit] = useState('2000'); const [bond, setBond] = useState('400');
   const [amount, setAmount] = useState('45'); const [expiry, setExpiry] = useState('60');
   const status = m ? statusName(m.status) : 'None';
@@ -315,9 +346,11 @@ function Merchant(c: any) {
     await c.act('Applying to vault…', async () => write(c.kp, 'apply', arg.u64(VAULT_ID), arg.addr(c.pub), await sha32('store-' + c.pub), arg.i128(toUnits(limit)), arg.i128(toUnits(bond))));
   }
   const mine = orders?.filter(o => o.value.merchant === c.pub) || [];
-  return <main><div className="head"><h2>Merchant</h2><span className="st">{status}</span></div>
+  return <main><div className="head"><h2>Merchant</h2><span className="st">{merchantRpcError ? 'Read failed' : status}</span></div>
+    {merchantRpcError && <p className="warn" style={{ marginBottom: 14 }}>Your merchant record could not be read. This does not mean you have no record. Refresh to retry before applying again.</p>}
+    {(orders as any)?.incomplete && <Incomplete />}
     <div className="grid">
-      {!m || status === 'None' || status === 'Rejected' ? <Card title="Apply to Harbor Vault" w="w8">
+      {merchantRpcError ? <Card title="Merchant record" w="w8"><p className="mute">Reading failed, so the apply form is held to avoid a duplicate application. Refresh to retry.</p></Card> : !mWrap ? <Card title="Merchant record" w="w8"><p className="mute">Reading your merchant record…</p></Card> : !m || status === 'None' || status === 'Rejected' ? <Card title="Apply to Harbor Vault" w="w8">
         <label className="f">Requested limit (TESTUSD)<input type="number" value={limit} onChange={e => setLimit(e.target.value)} /></label>
         <label className="f">Bond you will post<input type="number" value={bond} onChange={e => setBond(e.target.value)} /></label>
         <p className="mute">The vault manager reviews and approves with their own key, no manager secret ships here. Terms: 20% bond per payment, 2% fee, {mins(TERMS.disputeWindow)} dispute window. Approval waits {mins(TERMS.disputeWindow + TERMS.responseSecs + 2 * TERMS.rulingSecs)} before activation so depositors can exit first.</p>
@@ -342,7 +375,7 @@ function Merchant(c: any) {
           if (r?.ret != null) go('checkout/' + String(r.ret));
         }}>{status === 'Active' ? 'Create payment link' : 'Activate first to create orders'}</button>
       </Card>
-      <Card title="Your orders" w="w12">{mine.length ? <div className="scroll"><table><thead><tr><th>Order</th><th>Amount</th><th>Expires</th><th>Status</th><th /></tr></thead>
+      <Card title="Your orders" w="w12">{ordersErr ? <p className="mute">Orders could not be read. Refresh to retry, this does not mean you have none.</p> : !orders ? <p className="mute">Reading orders…</p> : mine.length ? <div className="scroll"><table><thead><tr><th>Order</th><th>Amount</th><th>Expires</th><th>Status</th><th /></tr></thead>
         <tbody>{mine.map(o => <tr key={o.id}><td data-label="Order">#{o.id}</td><td data-label="Amount">{money(o.value.amount)}</td><td data-label="Expires">{fullDate(Number(o.value.expiry))} ({left(Number(o.value.expiry), c.now)})</td>
           <td data-label="Status">{Number(o.value.payment_id) ? 'Paid' : 'Unpaid'}</td>
           <td data-label="Link"><button className="chip" onClick={() => { navigator.clipboard?.writeText(location.origin + location.pathname + '#checkout/' + o.id); c.notify('Payment link copied', 'info'); }}>Copy link</button></td></tr>)}</tbody></table></div>
@@ -395,37 +428,40 @@ function Manager(c: any) {
   const { data } = useLive(async () => {
     const payments = await scanPayments();
     const addrs = [...new Set([ACCOUNTS.seedMerchant, c.pub, ...(loadedApplicant ? [loadedApplicant] : []), ...payments.map(p => p.value.merchant)])];
-    const merchants = await Promise.all(addrs.map(async a => ({ a, m: await read<any>('get_merchant', arg.u64(VAULT_ID), arg.addr(a)).catch(() => null) })));
+    const merchants = await Promise.all(addrs.map(async a => { try { return { a, m: await read<any>('get_merchant', arg.u64(VAULT_ID), arg.addr(a)), rpcError: false }; } catch (e: any) { return { a, m: null, rpcError: !String(e.message || e).includes('#7') }; } }));
     const out: any = merchants.filter(x => x.m && statusName(x.m.status) !== 'None');
-    out.incomplete = !!(payments as any).incomplete;
-    if (loadedApplicant && !out.some((x: any) => x.a === loadedApplicant)) out.applicantMissing = true;
+    out.incomplete = !!(payments as any).incomplete || merchants.some(x => x.rpcError);
+    const loaded = merchants.find(x => x.a === loadedApplicant);
+    if (loadedApplicant && loaded?.rpcError) out.applicantError = true;
+    else if (loadedApplicant && !out.some((x: any) => x.a === loadedApplicant)) out.applicantMissing = true;
     return out;
   }, [c.tick, loadedApplicant]);
-  const [limit, setLimit] = useState('2000');
+  const [limits, setLimits] = useState<Record<string, string>>({});
   return <main><div className="head"><h2>Vault manager</h2><span className="chip">{short(ACCOUNTS.manager)}</span></div>
     <div className="grid"><Card title="Load an applicant" w="w12">
       <label className="f">Applicant address<input value={applicant} onChange={e => setApplicant(e.target.value.trim())} placeholder="G… merchant address" /></label>
       <button className="btn blue" disabled={!S.StrKey.isValidEd25519PublicKey(applicant)} onClick={() => setLoadedApplicant(applicant)}>Load applicant</button>
       {applicant && !S.StrKey.isValidEd25519PublicKey(applicant) && <p className="mute" style={{ marginTop: 10 }}>That is not a valid Stellar address.</p>}
       {data?.applicantMissing && <p className="mute" style={{ marginTop: 10 }}>No merchant application found for that address in this vault.</p>}
+      {data?.applicantError && <p className="warn" style={{ marginTop: 10 }}>That applicant could not be read. Refresh to retry, this does not mean no application exists.</p>}
       <p className="mute" style={{ marginTop: 10 }}>New applicants have no payments yet, so load them by address to review, approve or reject.</p>
     </Card><Card title="Merchants" w="w12">
       {data?.incomplete && <Incomplete />}
       {data ? data.length ? <div className="scroll"><table><thead><tr><th>Merchant</th><th>Status</th><th>Limit</th><th>Free bond</th><th>Losses</th><th>New limit</th><th /></tr></thead>
-        <tbody>{data.map(({ a, m }: any) => <tr key={a}><td data-label="Merchant">{short(a)}{a === c.pub ? ' (you)' : ''}</td><td data-label="Status"><span className="st">{statusName(m.status)}</span></td>
-          <td data-label="Limit">{money(m.limit)}</td><td data-label="Free bond">{money(m.free_bond)}</td><td data-label="Losses">{money(m.cumulative_losses)}</td>
+        <tbody>{data.map(({ a, m }: any) => { const limit = limits[a] ?? exactUnits(BigInt(m.requested_limit || m.limit || 0)); const setLimit = (v: string) => setLimits(prev => ({ ...prev, [a]: v })); return <tr key={a}><td data-label="Merchant">{short(a)}{a === c.pub ? ' (you)' : ''}</td><td data-label="Status"><span className="st">{statusName(m.status)}</span></td>
+          <td data-label="Limit">{money(m.limit)}<br /><small className="mute">requested {money(m.requested_limit)}</small></td><td data-label="Free bond">{money(m.free_bond)}</td><td data-label="Losses">{money(m.cumulative_losses)}</td>
           <td data-label="New limit (TESTUSD)"><input style={{ width: 110 }} type="number" value={limit} onChange={e => setLimit(e.target.value)} /></td>
           <td data-label="Actions"><div className="row" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
             {['Submitted', 'UnderReview'].includes(statusName(m.status)) && c.pub === ACCOUNTS.manager && <>
               <button className="chip" disabled={!!c.busy} onClick={() => c.act('Reviewing…', () => write(c.kp, 'review_application', arg.u64(VAULT_ID), arg.addr(c.pub), arg.addr(a)))}>Review</button>
-              <button className="chip" disabled={!!c.busy} onClick={() => c.act('Approving…', () => write(c.kp, 'approve_merchant', arg.u64(VAULT_ID), arg.addr(c.pub), arg.addr(a), arg.i128(toUnits(limit)), arg.u32(TERMS.bondBps), arg.u32(TERMS.feeBps), arg.u64(TERMS.disputeWindow), arg.u64(TERMS.responseSecs), arg.u64(TERMS.rulingSecs), arg.addr(ACCOUNTS.arbiter), arg.addr(ACCOUNTS.backup)))}>Approve</button>
+              <button className="chip" disabled={!!c.busy} onClick={() => { if (toUnits(limit) <= 0n) { c.notify('Enter a limit above zero', 'err'); return; } if (!confirm(`Approve ${short(a)} with limit exactly ${exactUnits(toUnits(limit))} TESTUSD? Requested ${exactUnits(BigInt(m.requested_limit))} TESTUSD.`)) return; c.act('Approving…', () => write(c.kp, 'approve_merchant', arg.u64(VAULT_ID), arg.addr(c.pub), arg.addr(a), arg.i128(toUnits(limit)), arg.u32(TERMS.bondBps), arg.u32(TERMS.feeBps), arg.u64(TERMS.disputeWindow), arg.u64(TERMS.responseSecs), arg.u64(TERMS.rulingSecs), arg.addr(ACCOUNTS.arbiter), arg.addr(ACCOUNTS.backup))); }}>Approve</button>
               <button className="chip" disabled={!!c.busy} onClick={async () => { if (!confirm('Reject this merchant application?')) return; c.act('Rejecting…', async () => write(c.kp, 'reject_merchant', arg.u64(VAULT_ID), arg.addr(c.pub), arg.addr(a), await sha32('rejected-' + a))); }}>Reject</button></>}
             {c.pub === ACCOUNTS.manager && <>{statusName(m.status) === 'Active'
-              ? <button className="chip" disabled={!!c.busy} onClick={() => c.act('Suspending…', () => write(c.kp, 'suspend_merchant', arg.u64(VAULT_ID), arg.addr(c.pub), arg.addr(a)))}>Suspend</button>
-              : <button className="chip" disabled={!!c.busy} onClick={() => c.act('Resuming…', () => write(c.kp, 'resume_merchant', arg.u64(VAULT_ID), arg.addr(c.pub), arg.addr(a)))}>Resume</button>}
-            <button className="chip" disabled={!!c.busy} onClick={() => c.act('Setting limit…', () => write(c.kp, 'set_limit', arg.u64(VAULT_ID), arg.addr(c.pub), arg.addr(a), arg.i128(toUnits(limit))))}>Set limit</button>
+              ? <button className="chip" disabled={!!c.busy} onClick={() => { if (!confirm(`Suspend merchant ${short(a)} now? New payments for this merchant stop at once.`)) return; c.act('Suspending…', () => write(c.kp, 'suspend_merchant', arg.u64(VAULT_ID), arg.addr(c.pub), arg.addr(a))); }}>Suspend</button>
+              : <button className="chip" disabled={!!c.busy} onClick={() => { if (!confirm(`Resume merchant ${short(a)}?`)) return; c.act('Resuming…', () => write(c.kp, 'resume_merchant', arg.u64(VAULT_ID), arg.addr(c.pub), arg.addr(a))); }}>Resume</button>}
+            <button className="chip" disabled={!!c.busy} onClick={() => { if (toUnits(limit) <= 0n) { c.notify('Enter a limit above zero', 'err'); return; } if (!confirm(`Set limit for ${short(a)} to exactly ${exactUnits(toUnits(limit))} TESTUSD? Raises wait through the approval delay, lowers apply at once.`)) return; c.act('Setting limit…', () => write(c.kp, 'set_limit', arg.u64(VAULT_ID), arg.addr(c.pub), arg.addr(a), arg.i128(toUnits(limit)))); }}>Set limit</button>
             <button className="chip" disabled={!!c.busy} onClick={() => c.act('Applying pending limit…', () => write(c.kp, 'apply_pending_limit', arg.u64(VAULT_ID), arg.addr(a)))}>Apply pending</button></>}
-          </div></td></tr>)}</tbody></table></div> : <p className="mute">No merchants yet.</p> : <p className="mute">Reading merchants from chain…</p>}
+          </div></td></tr>; })}</tbody></table></div> : <p className="mute">No merchants yet.</p> : <p className="mute">Reading merchants from chain…</p>}
       <p className="mute" style={{ marginTop: 14 }}>Limit raises wait through the approval delay. Lowering and suspending are immediate. Manager actions sign only with a locally imported manager testnet key, imported on the Account screen. No operator secret ships in this app.</p>
     </Card></div></main>;
 }
@@ -471,14 +507,17 @@ function Admin(c: any) {
 function Account(c: any) {
   const [secret, setSecret] = useState('');
   const { data: claimable } = useLive(() => read<bigint>('claimable_balance', arg.addr(c.pub)), [c.tick]);
+  const { data: faucet } = useLive(async () => ({ pool: await read<bigint>('faucet_pool'), claimed: await read<boolean>('faucet_claimed', arg.addr(c.pub)) }), [c.tick]);
   return <main><div className="head"><h2>Account</h2><span className="chip">Stellar testnet</span></div>
     <div className="grid">
       <Card title="Your testnet account" w="w8">
         <div className="big">{c.bal ? fmtNum(c.bal.usd) : '…'} <small>TESTUSD</small></div>
         <Line a="Address" b={short(c.pub)} /><Line a="XLM for fees" b={c.bal ? fmtNum(c.bal.xlm) + ' XLM' : '…'} />
         <Line a="Claimable" b={claimable != null ? money(claimable) : '…'} />
+        <Line a="Faucet pool left" b={faucet ? money(faucet.pool) : '…'} />
+        <Line a="Faucet claimed by you" b={faucet ? faucet.claimed ? 'Yes' : 'No' : '…'} />
         <div className="row" style={{ justifyContent: 'flex-start', marginTop: 16 }}>
-          <button className="btn blue" disabled={!!c.busy} onClick={() => c.act('Topping up…', async () => { await provision(c.kp, () => {}); })}>Claim faucet grant</button>
+          <button className="btn blue" disabled={!!c.busy || faucet?.claimed || (faucet != null && faucet.pool < 10000000000n)} onClick={() => c.act('Claiming faucet grant…', async () => { const before = c.bal ? toUnits(c.bal.usd) : 0n; const after = await provision(c.kp, () => {}); if (toUnits(after.usd) <= before) throw new Error('Faucet grant did not land. It may already be claimed or the pool may be empty.'); })}>{faucet?.claimed ? 'Faucet already claimed' : faucet != null && faucet.pool < 10000000000n ? 'Faucet pool empty' : 'Claim faucet grant'}</button>
           {claimable != null && claimable > 0n && <button className="btn" disabled={!!c.busy} onClick={() => c.act('Claiming…', () => write(c.kp, 'claim', arg.addr(c.pub)))}>Claim {money(claimable)}</button>}
           <button className="chip" onClick={() => { navigator.clipboard?.writeText(c.pub); c.notify('Address copied', 'info'); }}>Copy address</button>
         </div>

@@ -53,6 +53,6 @@ Real Stellar testnet values from the Dec 22, 2026 proof run. Demo token TESTUSD 
 ## Open decisions for Haidee
 
 - Contributor shaydez, GitHub devshaydez. Public repo: https://github.com/thisishaidee/rivelle. Push approved by Haidee on Dec 22, 2026.
-- Phone preview route once the web demo needs her eyes.
+- Phone preview route once the web demo needs his eyes.
 - Public deploy and submission approvals, each separate.
 - Product name Rivelle locked by Haidee on Dec 22, 2026, collision risk noted in docs/decisions.md.

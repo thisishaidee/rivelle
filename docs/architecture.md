@@ -1,8 +1,7 @@
 # Rivelle architecture
 
 Status labels used in this file: **proved** means a testnet transaction
-or a passing test backs the claim, **simulated** means the web demo shows
-it with labelled demo state, **roadmap** means designed or researched but
+or a passing test backs the claim, **roadmap** only where stated; the live web app reads and writes the testnet contract, with no simulated figures, **roadmap** means designed or researched but
 not proved. Numbers and hashes live in `docs/deployments.md`. Story proof
 lives in `docs/evidence-matrix.md`. Method names live in
 `docs/contract-interface.md`.
@@ -11,16 +10,16 @@ lives in `docs/evidence-matrix.md`. Method names live in
 
 One Soroban contract, `Rivelle`, in `contracts/rivelle/src/lib.rs`, holds
 vaults, merchant records, orders, payments, shares, exit queue and
-claimable balances. One token for the whole contract, set at `init`. In
+claimable balances. One token for the whole contract, set in the constructor at deploy. In
 the proof run that token is a labelled demo token. In production shape it
 would be the Circle USDC Stellar Asset Contract. That swap is roadmap
 until a Circle USDC proof run lands.
 
 Around the contract:
 
-- `web/` phone first frontend with live Soroban contract reads and proof
-  links. Placeholder figures remain on some screens. Checkout payment link,
-  merchant page, manager page, buyer dispute view, proof runner.
+- `web/` phone first frontend with live Soroban contract reads, signed
+  testnet writes and proof links. No placeholder figures. Checkout payment
+  link, merchant page, manager page, buyer dispute view, arbiter view.
 - `spikes/cctp/` cross chain code and tests. Roadmap for real transfers.
 - `scripts/` testnet proof runner and the no keys verify script. Proved.
 - Evidence files stay off chain. Only evidence hashes go on chain.
@@ -194,9 +193,8 @@ retry, and can never burn twice for one send. Proved by spike tests.
 Real burn, attestation and mint are roadmap.
 
 Passkey checkout is roadmap. It needs Smart Account Kit, a Channels
-relayer key kept server side, and one stable HTTPS origin. The web demo
-has a labelled passkey attempt with fallback. No passkey payment is
-proved yet.
+relayer key kept server side, and one stable HTTPS origin. The live web
+app signs with a browser testnet keypair. No passkey payment is proved yet.
 
 ## TTL and storage risks
 
@@ -211,10 +209,9 @@ persistent record it touches: extend to 200,000 ledgers when at or below
 Risks: a very long dispute window can outlive the bump window if nobody
 calls the bump functions, and archived entries need restore before use.
 Rent cost on testnet should be watched during the demo. A keeper service
-that bumps open payments before archival is roadmap. Contract init is a
-normal entry point, not a constructor, so deploy tooling must call
-`init` immediately after deploy. Whoever calls it first sets admin and
-token. Moving to a constructor is the cleaner production shape, roadmap.
+that bumps open payments before archival is roadmap. The contract uses a
+constructor in the deploy transaction, so there is no front runnable init
+step and admin and token are set atomically at deploy.
 
 ## Trust limits, stated plainly
 

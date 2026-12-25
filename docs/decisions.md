@@ -1,6 +1,6 @@
 # Decision log
 
-Dec 22, 2026. Haidee approved building the recommended first version, plus merchant application to a vault and sending funds out to another chain. Local and testnet only. No spend, no public deploy, no GitHub push, no submission without her separate approval.
+Dec 22, 2026. Haidee approved building the recommended first version, plus merchant application to a vault and sending funds out to another chain. Local and testnet only. No spend, no public deploy, no GitHub push, no submission without his separate approval.
 
 Dec 22, 2026. Rivelle is a two person team, Haidee and Shay xn in a contributor role. Do not frame it as a solo build. Muse pairing completed on Dec 22, 2026. The brief, task list and proof checklist are prepared as the sharing packet, pending Haidee confirming what may be shared with Shay xn and shay.
 
@@ -22,7 +22,7 @@ Dispute deposit is 5 percent of price, at least 1 USDC and at most 25 USDC, fixe
 
 Dec 22, 2026. Product name locked: Rivelle. Haidee chose it after a collision check found Rivelle Harmony Pay Limited registered for payment services and virtual currency dealing in Canada, Banque Rivelle presenting as a French online bank, and other Rivelle uses in banking templates and apps. Risk was stated plainly and Haidee said lock Rivelle anyway. Earlier working name was Recourse. Use Rivelle in interface, README, repository and submission.
 
-Dec 22, 2026. Haidee confirmed Mover will push Rivelle to her GitHub later. Not pushed yet. Shay xn documentation approach confirmed: proof led README, evidence matrix, one source of truth, verify with no keys, invariants, limits, architecture, no invented numbers, roadmap labels.
+Dec 22, 2026. Haidee confirmed Mover will push Rivelle to his GitHub later. Not pushed yet. Shay xn documentation approach confirmed: proof led README, evidence matrix, one source of truth, verify with no keys, invariants, limits, architecture, no invented numbers, roadmap labels.
 
 Dec 22, 2026. Shay xn GitHub username is devshaydez for contributor access once Rivelle repo is pushed to Haidee GitHub later.
 

@@ -200,10 +200,8 @@ clamp, and whole payment failure on short bond.
 
 ## Known gaps and choices to revisit
 
-- `init` is a normal entry point, not a constructor, so deploy tooling calls
-  it right after deploy. Whoever calls it first sets admin and token, so the
-  deploy script must call it in the same breath as deployment. Moving to a
-  constructor is the cleaner production shape.
+- The contract uses a constructor in the deploy transaction. Admin and
+  token are set atomically at deploy, with no front runnable init step.
 - Exit queue claims are not strict first in first out across depositors. Each
   claim takes the lesser of its queued value and gross unreserved money.
 - Returned merchant dispute deposits are claimable credits even when the
@@ -214,8 +212,10 @@ clamp, and whole payment failure on short bond.
   cost on testnet should be watched during the demo.
 - No Blend, no cross chain logic and no passkey account logic in this
   contract. Those sit outside the cover engine by design.
-- Terms are validated for sanity (limit above zero, bond bps at most 10000,
-  fee bps below 10000, windows above zero, distinct arbiters) but there is no
+- Terms are bounded (bond 500 to 10000 bps, fee 1 to 2000 bps, dispute
+  window 300 seconds to 60 days, response and ruling 180 seconds to 30
+  days, approval delay at least 840 seconds, distinct arbiters who cannot
+  be merchant or manager) but there is no
   probation cap in code. Demo terms should set a small first limit.
-- One token for the whole contract, set at init. Every vault uses the same
+- One token for the whole contract, set in the constructor. Every vault uses the same
   USDC SAC.

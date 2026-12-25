@@ -76,6 +76,6 @@ Shay blocker status: code and screens now in packet, contract interface
 and read methods documented, BUILD_BRIEF and decisions included, proof
 links completed per story including false claim, collusion cap refusal
 and reserved withdrawal refusal, full 42 transaction list in evidence
-matrix. Remaining gaps: web demo still
-simulated until wiring lands, real CCTP and passkey proofs still roadmap,
-no env details needed for the simulation and no secrets are shared.
+matrix. Remaining gaps: demo video, team record and prize split, final submission
+approval. Real CCTP and passkey proofs are still roadmap. No secrets are
+shared.
