@@ -138,6 +138,8 @@ The proof used a clearly labelled demo token issued for the run, not Circle USDC
 
 ## Limits we state openly
 
+Known fairness limit: depositors can dodge a pending loss. If A and B each deposit 100, a 100 payment reserves 80 from the vault and pays a 2 fee, then the buyer disputes, A can withdraw 101 while the dispute is pending because only reserved money is locked. If the buyer then wins, B is left with 21, when a fair split is 61 each. The same applies through the exit queue claim. A real fix, such as freezing withdrawals during disputes, needs a contract redeploy and lets buyers stall depositors, so it is not rushed before the deadline.
+
 Buyers trust the arbiter to be fair. Depositors trust the vault manager, and the approval delay gives them a chance to leave but does not remove that trust. Protection lasts only for the dispute window and under these rules. It is not a legal chargeback right. Real money use would need a security audit and legal advice.
 
 ## Docs

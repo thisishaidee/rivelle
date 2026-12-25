@@ -10,6 +10,8 @@ function left(until: number, now: number) {
   return d ? `${d}d ${h}h left` : h ? `${h}h ${m}m left` : m ? `${m}m ${sec}s left` : `${sec}s left`;
 }
 const fullDate = (ts: number) => new Date(ts * 1000).toLocaleString();
+const exactUnits = (v: bigint) => { const a = v < 0n ? -v : v; return (v < 0n ? '-' : '') + (a / 10000000n).toString() + '.' + (a % 10000000n).toString().padStart(7, '0'); };
+const Incomplete = () => <p className="warn" style={{ marginBottom: 14 }}>Some records could not be read, so this list may be incomplete. Refresh to retry.</p>;
 const validId = (v: any) => /^\d+$/.test(String(v ?? '')) && Number(v) > 0 && Number.isSafeInteger(Number(v));
 const plural = (n: number, w: string) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
 const mins = (sec: number) => sec % 60 === 0 ? plural(sec / 60, 'minute') : sec >= 60 ? `${Math.floor(sec / 60)} min ${sec % 60} sec` : plural(sec, 'second');
@@ -170,7 +172,7 @@ function Home(c: any) {
 }
 
 function Checkout(c: any) {
-  const [orderId, setOrderId] = useState(c.orderId || '');
+  const [orderId, setOrderId] = useState(c.orderId || ''); const [scanWarn, setScanWarn] = useState(false);
   useEffect(() => { setOrderId(c.orderId || ''); }, [c.orderId]);
   const orderValid = validId(orderId);
   const { data: order, err: orderErr } = useLive(async () => orderValid ? read<any>('get_order', arg.u64(Number(orderId))) : null, [orderId, c.tick]);
@@ -178,7 +180,7 @@ function Checkout(c: any) {
   const { data: cover } = useLive(() => read<bigint>('available_cover', arg.u64(VAULT_ID)), [c.tick]);
   async function createAndPay() {
     const r = await c.act('Finding a seeded order…', async () => {
-      const orders = await scanOrders();
+      const orders = await scanOrders(); setScanWarn(!!(orders as any).incomplete);
       const open = orders.find(o => o.value.merchant === ACCOUNTS.seedMerchant && !Number(o.value.payment_id) && Number(o.value.expiry) > nowS());
       if (!open) throw new Error('Seeded orders are used up. A merchant can create a fresh payment link.');
       return { hash: '', ret: open.id };
@@ -192,9 +194,10 @@ function Checkout(c: any) {
   }
   return <main><div className="head"><h2>Checkout</h2><span className="chip">Balance {c.bal ? fmtNum(c.bal.usd) : '…'} TESTUSD</span></div>
     <div className="pay">
-      <Card title="Pay the seed store">
-        <p className="mute">Seeded testnet orders of 45.00 TESTUSD, created by the seed merchant at deploy time. No merchant secret ships in this app.</p>
-        <Line a="Merchant" b={short(ACCOUNTS.seedMerchant)} />
+      <Card title={order && order.merchant !== ACCOUNTS.seedMerchant ? 'Order merchant terms' : 'Pay the seed store'}>
+        {scanWarn && <Incomplete />}
+        <p className="mute">{order && order.merchant !== ACCOUNTS.seedMerchant ? 'Terms below belong to the merchant on this order.' : 'Seeded testnet orders of 45.00 TESTUSD, created by the seed merchant at deploy time. No merchant secret ships in this app.'}</p>
+        <Line a="Merchant" b={short(order?.merchant || ACCOUNTS.seedMerchant)} />
         <Line a="Dispute window" b={merchant ? `${mins(Number(merchant.dispute_window))} after payment` : '…'} />
         <Line a="Arbiter" b={merchant ? short(merchant.arbiter) : '…'} />
         <Line a="Backup arbiter" b={merchant ? short(merchant.backup_arbiter) : '…'} />
@@ -262,12 +265,16 @@ function Purchase(c: any) {
       </Card>
       <Card title="Actions">
         <label className="f">Evidence note<input value={evidence} onChange={e => setEvidence(e.target.value)} placeholder="What happened" /></label>
+        <p className="mute">Only a fingerprint of this note goes on chain. The note itself is not stored, so share it with the arbiter off chain.</p>
         {status === 'Open' && isBuyer && <button className="btn blue full" disabled={!!c.busy} onClick={async () =>
           c.act('Opening dispute…', async () => write(c.kp, 'open_dispute', arg.u64(Number(c.id)), arg.addr(c.pub), await sha32(evidence || 'dispute-' + c.id)))}>Open dispute, deposit {money(p.deposit_amount)}</button>}
         {['Open', 'Disputed', 'Answered'].includes(status) && merchantSigner && <>
-          <label className="f">Voluntary refund (TESTUSD)<input type="number" value={refundAmt} onChange={e => setRefundAmt(e.target.value)} placeholder={fmt(p.amount)} /></label>
-          <button className="btn full" disabled={!!c.busy} onClick={() => c.act('Refunding…', () =>
-            write(merchantSigner, 'voluntary_refund', arg.u64(Number(c.id)), arg.addr(p.merchant), arg.i128(toUnits(refundAmt || fmt(p.amount).replace(/,/g, '')))))}>Refund buyer from your wallet</button></>}
+          <label className="f">Voluntary refund (TESTUSD)<input type="number" value={refundAmt} onChange={e => setRefundAmt(e.target.value)} placeholder={'Enter amount, up to ' + fmt(p.amount)} /></label>
+          <p className="mute">Enter a refund amount first. An empty field will not refund.</p>
+          <button className="btn full" disabled={!!c.busy || refundAmt.trim() === '' || !(Number(refundAmt) > 0) || toUnits(refundAmt) > BigInt(p.amount)} onClick={() => {
+            if (!confirm(`Refund ${Number(refundAmt).toFixed(2)} TESTUSD to the buyer from your wallet?`)) return;
+            c.act('Refunding…', () => write(merchantSigner, 'voluntary_refund', arg.u64(Number(c.id)), arg.addr(p.merchant), arg.i128(toUnits(refundAmt))));
+          }}>Refund buyer from your wallet</button></>}
         {status === 'Disputed' && merchantSigner && (() => { const fromBond = merchantRec ? BigInt(merchantRec.free_bond) >= BigInt(p.deposit_amount) : true; return <>
           <p className="mute">Answer deposit {money(p.deposit_amount)} will come from {fromBond ? 'your free bond' : 'your wallet, because free bond is short'}.</p>
           <button className="btn blue full" disabled={!!c.busy} onClick={async () =>
@@ -373,6 +380,7 @@ function Vault(c: any) {
       </Card>
       <Card title="Withdraw">
         <label className="f">Shares (1,000,000 per TESTUSD deposited)<input type="number" value={sharesIn} onChange={e => setSharesIn(e.target.value)} placeholder={data ? fmt(data.shares) : ''} /></label>
+        {data && data.shares > 0n && <button className="chip" style={{ marginBottom: 10 }} onClick={() => setSharesIn(exactUnits(data.shares))}>Use exact share balance</button>}
         <div className="row" style={{ justifyContent: 'flex-start' }}>
           <button className="btn blue" disabled={!!c.busy} onClick={() => c.act('Withdrawing…', () => write(c.kp, 'withdraw', arg.u64(VAULT_ID), arg.addr(c.pub), arg.i128(toUnits(sharesIn || '0'))))}>Withdraw free shares</button>
           <button className="btn" disabled={!!c.busy} onClick={() => c.act('Requesting exit…', () => write(c.kp, 'request_exit', arg.u64(VAULT_ID), arg.addr(c.pub), arg.i128(toUnits(sharesIn || '0'))))}>Queue exit</button>
@@ -383,17 +391,28 @@ function Vault(c: any) {
 }
 
 function Manager(c: any) {
+  const [applicant, setApplicant] = useState(''); const [loadedApplicant, setLoadedApplicant] = useState('');
   const { data } = useLive(async () => {
     const payments = await scanPayments();
-    const addrs = [...new Set([ACCOUNTS.seedMerchant, c.pub, ...payments.map(p => p.value.merchant)])];
+    const addrs = [...new Set([ACCOUNTS.seedMerchant, c.pub, ...(loadedApplicant ? [loadedApplicant] : []), ...payments.map(p => p.value.merchant)])];
     const merchants = await Promise.all(addrs.map(async a => ({ a, m: await read<any>('get_merchant', arg.u64(VAULT_ID), arg.addr(a)).catch(() => null) })));
-    return merchants.filter(x => x.m && statusName(x.m.status) !== 'None');
-  }, [c.tick]);
+    const out: any = merchants.filter(x => x.m && statusName(x.m.status) !== 'None');
+    out.incomplete = !!(payments as any).incomplete;
+    if (loadedApplicant && !out.some((x: any) => x.a === loadedApplicant)) out.applicantMissing = true;
+    return out;
+  }, [c.tick, loadedApplicant]);
   const [limit, setLimit] = useState('2000');
   return <main><div className="head"><h2>Vault manager</h2><span className="chip">{short(ACCOUNTS.manager)}</span></div>
-    <div className="grid"><Card title="Merchants" w="w12">
+    <div className="grid"><Card title="Load an applicant" w="w12">
+      <label className="f">Applicant address<input value={applicant} onChange={e => setApplicant(e.target.value.trim())} placeholder="G… merchant address" /></label>
+      <button className="btn blue" disabled={!S.StrKey.isValidEd25519PublicKey(applicant)} onClick={() => setLoadedApplicant(applicant)}>Load applicant</button>
+      {applicant && !S.StrKey.isValidEd25519PublicKey(applicant) && <p className="mute" style={{ marginTop: 10 }}>That is not a valid Stellar address.</p>}
+      {data?.applicantMissing && <p className="mute" style={{ marginTop: 10 }}>No merchant application found for that address in this vault.</p>}
+      <p className="mute" style={{ marginTop: 10 }}>New applicants have no payments yet, so load them by address to review, approve or reject.</p>
+    </Card><Card title="Merchants" w="w12">
+      {data?.incomplete && <Incomplete />}
       {data ? data.length ? <div className="scroll"><table><thead><tr><th>Merchant</th><th>Status</th><th>Limit</th><th>Free bond</th><th>Losses</th><th>New limit</th><th /></tr></thead>
-        <tbody>{data.map(({ a, m }) => <tr key={a}><td data-label="Merchant">{short(a)}{a === c.pub ? ' (you)' : ''}</td><td data-label="Status"><span className="st">{statusName(m.status)}</span></td>
+        <tbody>{data.map(({ a, m }: any) => <tr key={a}><td data-label="Merchant">{short(a)}{a === c.pub ? ' (you)' : ''}</td><td data-label="Status"><span className="st">{statusName(m.status)}</span></td>
           <td data-label="Limit">{money(m.limit)}</td><td data-label="Free bond">{money(m.free_bond)}</td><td data-label="Losses">{money(m.cumulative_losses)}</td>
           <td data-label="New limit (TESTUSD)"><input style={{ width: 110 }} type="number" value={limit} onChange={e => setLimit(e.target.value)} /></td>
           <td data-label="Actions"><div className="row" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
@@ -416,6 +435,7 @@ function Arbiter(c: any) {
   const open = data?.filter(p => ['Disputed', 'Answered'].includes(statusName(p.value.status))) || [];
   return <main><div className="head"><h2>Arbiter</h2><span className="chip">{short(ACCOUNTS.arbiter)} · backup {short(ACCOUNTS.backup)}</span></div>
     <div className="grid"><Card title="Cases waiting" w="w12">
+      {(data as any)?.incomplete && <Incomplete />}
       {data ? open.length ? <div className="scroll"><table><thead><tr><th>Payment</th><th>Amount</th><th>Status</th><th>Deadline</th><th /></tr></thead>
         <tbody>{open.map(p => <tr key={p.id} className="tr" onClick={() => go('purchase/' + p.id)}><td data-label="Payment">#{p.id}</td><td data-label="Amount">{money(p.value.amount)}</td>
           <td data-label="Status"><span className="st">{statusName(p.value.status)}</span></td>
@@ -466,7 +486,11 @@ function Account(c: any) {
       <Card title="Key">
         <p className="mute">Testnet only. Your secret is stored in this browser local storage and never sent anywhere, but any script on this page could read it, so it must never hold real value. Never import a real account or a mainnet secret. Role actions, manager, arbiter and admin, work only after you locally import that role testnet key here.</p>
         <label className="f" style={{ marginTop: 16 }}>Import testnet secret<input type="password" autoComplete="off" value={secret} onChange={e => setSecret(e.target.value)} placeholder="S…" /></label>
-        <button className="btn full" onClick={() => { try { c.setKp(importSecret(secret)); setSecret(''); } catch { c.notify('That secret is not valid', 'err'); } }}>Import testnet key</button>
+        <p className="mute" style={{ marginTop: 10 }}>Importing replaces your current account {short(c.pub)} in this browser. Copy that address first. There is no export here, so keep its secret safe elsewhere before you replace it.</p>
+        <button className="btn full" disabled={!secret.trim()} onClick={() => {
+          if (!confirm(`Import this key and replace current account ${c.pub}? Copy the current address first. This browser will switch accounts.`)) return;
+          try { c.setKp(importSecret(secret)); setSecret(''); c.notify('Testnet key imported, account switched', 'info'); } catch { c.notify('That secret is not valid', 'err'); }
+        }}>Import testnet key</button>
       </Card>
     </div></main>;
 }
