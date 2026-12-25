@@ -5,8 +5,10 @@ file. If another doc disagrees with this file, this file wins and the other
 doc is the bug. Testnet only. No real money. Nothing here is a mainnet
 deployment.
 
-Last updated Dec 23, 2026, after the fresh redeploy with 90 day seeded
-orders. The recorded 42 transaction proof run below is unchanged.
+Last updated Dec 25, 2026, after frontend audit fixes through 9ac890b
+redeployed live. Contract facts from the Dec 23, 2026 fresh redeploy
+with 90 day seeded orders. The recorded 42 transaction proof run
+below is unchanged and ran on the earlier proof contract, not live CB42.
 
 ## Live deployment
 

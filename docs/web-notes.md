@@ -15,7 +15,9 @@ Run with `npm ci`, `npm test` and `npm run build` in `web/`.
 The Dec 22 notes below are historical, from the first local demo, and do
 not describe the current live app.
 
-## What was built
+## Historical Dec 22 notes, not current live app
+
+## What was built then
 
 A phone first web app in `web/` with no install step and no build step. Plain HTML, CSS and JavaScript modules, served by a tiny Node static server.
 
@@ -67,4 +69,4 @@ Thin light type on a system font stack, generous spacing, purple and white gradi
 
 ## Contract wiring notes for later
 
-The engine method names map closely to expected contract calls: apply, approve, activate, top up bond, withdraw free bond, create order, pay, open dispute, answer, rule, claim silent win, voluntary refund, close window, deposit, withdraw, request exit, process exit queue, set limit, suspend, pause and send out. When contract identifiers exist, swap the seeded engine calls for chain calls behind the same screen actions and keep the simulation labels until each flow proves itself on testnet.
+The engine method names map closely to expected contract calls: apply, approve, activate, top up bond, withdraw free bond, create order, pay, open dispute, answer, rule, claim silent win, voluntary refund, close window, deposit, withdraw, request exit, process exit queue, set limit, suspend, pause and send out. When contract identifiers exist, swap the seeded engine calls for chain calls behind the same screen actions and keep the simulation labels until each flow proves itself on testnet. Historical only: current live screens carry no simulation labels by Haidee decision, honesty sits in README and docs.

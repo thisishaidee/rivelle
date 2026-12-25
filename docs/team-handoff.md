@@ -16,7 +16,7 @@ Sharing note: contributor is connected on Muse as Shay xn, Muse name shay. Shay 
 ## Task split
 
 Contract core, contracts/:
-- Cover engine accounting, vault shares and exit queue, merchant application, disputes. Status: built and proved on Stellar testnet, contract CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG, 19 contract tests pass, 42 proof transactions verified.
+- Cover engine accounting, vault shares and exit queue, merchant application, disputes. Status: built and proved on Stellar testnet, contract CAUZLU55X3DYM3EWZ5ZTD2QI54AG4LAXYHGJZOMOD56LYRIUWAN542RG, 25 contract tests pass, 3 web tests pass, 37 CCTP spike tests pass, 42 proof transactions verified.
 - Owner: open for the contributor to claim, or Haidee to assign.
 
 Web app, web/:
