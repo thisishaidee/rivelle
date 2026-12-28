@@ -182,7 +182,7 @@ function Checkout(c: any) {
   const { data: merchant, err: merchantErr } = useLive(async () => merchantAddr ? read<any>('get_merchant', arg.u64(vaultId), arg.addr(merchantAddr)) : null, [merchantAddr, vaultId, c.tick]);
   const { data: cover } = useLive(() => read<bigint>('available_cover', arg.u64(vaultId)), [vaultId, c.tick]);
   const { data: paused } = useLive(() => read<boolean>('is_paused'), [c.tick]);
-  const { data: seeded } = useLive(async () => { const o = await scanOrders(); return { left: o.filter(x => x.value.merchant === ACCOUNTS.seedMerchant && !Number(x.value.payment_id) && Number(x.value.expiry) > nowS()).length, incomplete: !!(o as any).incomplete }; }, [c.tick]);
+  const { data: seeded } = useLive(async () => { const o = await scanOrders(); const open = o.filter(x => x.value.merchant === ACCOUNTS.seedMerchant && !Number(x.value.payment_id) && Number(x.value.expiry) > nowS()); return { left: open.length, amount: open[0]?.value.amount, incomplete: !!(o as any).incomplete }; }, [c.tick]);
   async function pickSeeded() {
     const orders = await scanOrders(); setScanWarn(!!(orders as any).incomplete);
     return orders.find(o => o.value.merchant === ACCOUNTS.seedMerchant && !Number(o.value.payment_id) && Number(o.value.expiry) > nowS());
@@ -223,8 +223,9 @@ function Checkout(c: any) {
     <div className="pay">
       <Card title={order && order.merchant !== ACCOUNTS.seedMerchant ? 'Order merchant terms' : 'Pay the seed store'}>
         {(scanWarn || seeded?.incomplete) && <Incomplete />}
-        <p className="mute">{orderId && !order ? 'Loading this order. Terms appear once it reads, no seed store terms are shown for another order.' : order && order.merchant !== ACCOUNTS.seedMerchant ? 'Terms below belong to the merchant on this order.' : `Seeded testnet orders of 45.00 TESTUSD, created by the seed merchant at deploy time. ${seeded ? seeded.left + ' seeded orders left. ' : ''}No merchant secret ships in this app.`}</p>
+        <p className="mute">{orderId && !order ? 'Loading this order. Terms appear once it reads, no seed store terms are shown for another order.' : order && order.merchant !== ACCOUNTS.seedMerchant ? 'Terms below belong to the merchant on this order.' : `Seeded testnet orders of ${seeded?.amount != null ? fmt(seeded.amount) : '…'} TESTUSD, created by the seed merchant at deploy time. ${seeded ? seeded.left + ' seeded orders left. ' : ''}No merchant secret ships in this app.`}</p>
         <Line a="Merchant" b={merchantAddr ? short(merchantAddr) : '…'} />
+        {(!order || order.merchant === ACCOUNTS.seedMerchant) && <Line a="Seeded order amount" b={order ? money(order.amount) : seeded?.amount != null ? money(seeded.amount) : '…'} />}
         <Line a="Vault" b={order ? '#' + vaultId : '#' + VAULT_ID} />
         <Line a="Dispute window" b={merchant ? `${mins(Number(merchant.dispute_window))} after payment` : merchantErr ? 'Could not read merchant terms' : '…'} />
         <Line a="Arbiter" b={merchant ? short(merchant.arbiter) : '…'} />
