@@ -4,7 +4,27 @@ Stablecoin checkout with instant merchant payout and a buyer dispute window, bui
 
 Product name Rivelle was locked by Haidee on Dec 22, 2026. Earlier working name was Recourse.
 
-Team: Haidee and shaydez in a contributor role. This is a two person team build. Roles and handoff notes live in docs/team-handoff.md.
+Team: Haidee and shaydez in a contributor role. This is a two person team build.
+
+## Who this is for first
+
+First user: a cross border digital seller, for example a creator or indie
+store selling downloads, game items or AI services to buyers in other
+countries who pay in stablecoins. Today that seller picks between two
+bad options: direct payment, where a first time buyer has no refund path
+and often walks away, or escrow, where the seller waits out the whole
+dispute window before touching the money.
+
+Worked sale at demo terms: buyer pays 100, merchant receives 98 at once,
+2 fee goes to the vault, and cover is reserved in the same transaction,
+20 from merchant bond and 80 from the underwriting vault. If goods never
+arrive and the buyer wins the dispute, the refund comes from that
+reserve, bond first, never by clawing back the settled 98. If the window
+closes quietly, the bond slice frees up to back the next sale. The bond
+is working capital and skin in the game, the fee is the price of payout
+today plus buyer trust, and the vault loss on one merchant is capped by
+the manager approved limit, losses counted. Full numbers, depositor risk
+and the escrow comparison: docs/economics.md.
 
 ## Live app
 
@@ -41,6 +61,12 @@ above is the one the app uses.
    Manager, arbiter and admin actions need a locally imported role
    testnet key by design, no operator secret ships.
 4. Verify the 42 transaction proof below with one command, no keys.
+5. Or run the whole story yourself with no operator keys:
+   `cd scripts && npm install && node full-flow-keyless.mjs`. It creates
+   six fresh Friendbot accounts, claims faucet TESTUSD, creates a new
+   vault on the live contract, then runs apply, approve, bond, the real
+   14 minute approval delay, activation, pay, dispute, merchant answer,
+   arbiter ruling and buyer claim. About 16 minutes end to end.
 
 Why the money works, merchant bond, fee, depositor risk and the escrow
 comparison: docs/economics.md.
@@ -150,7 +176,6 @@ Buyers trust the arbiter to be fair. Depositors trust the vault manager, and the
 - docs/architecture.md: dispute flow, cover maths, shares, delay, CCTP risks, TTL risks, trust limits.
 - docs/invariants.md: each invariant mapped to test names and transaction proof.
 - docs/contract-interface.md: exact public methods, read paths, events and errors for frontend wiring.
-- docs/team-handoff.md: task split and how the two person team picks up work.
 - docs/decisions.md: decision log.
 - docs/proof-checklist.md: what judges can verify and what is still open.
 - docs/contest.md: contest lock, deadline and judging weights.
