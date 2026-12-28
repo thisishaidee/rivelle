@@ -199,6 +199,8 @@ The proof used a clearly labelled demo token issued for the run, not Circle USDC
 
 ## Limits we state openly
 
+Known collusion limit: the loss counted limit caps total vault loss per merchant, but within that limit a colluding merchant and buyer pair still profits. On a 100 sale at demo terms the merchant keeps the 98 payout, the buyer is refunded 100 from bond 20 and vault 80, and the pair nets about 78 from the vault after the 2 fee, until paid losses consume the approved limit. Earned cover, where open cover cannot exceed fees already paid, is the planned fix after this contest.
+
 Known fairness limit: depositors can dodge a pending loss. If A and B each deposit 100, a 100 payment reserves 80 from the vault and pays a 2 fee, then the buyer disputes, A can withdraw 101 while the dispute is pending because only reserved money is locked. If the buyer then wins, B is left with 21, when a fair split is 61 each. The same applies through the exit queue claim. A real fix, such as freezing withdrawals during disputes, needs a contract redeploy and lets buyers stall depositors, so it is not rushed before the deadline.
 
 Buyers trust the arbiter to be fair. Depositors trust the vault manager, and the approval delay gives them a chance to leave but does not remove that trust. Protection lasts only for the dispute window and under these rules. It is not a legal chargeback right. Real money use would need a security audit and legal advice.

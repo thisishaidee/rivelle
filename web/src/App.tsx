@@ -312,12 +312,12 @@ function Purchase(c: any) {
         {status === 'Disputed' && c.now > Number(p.response_deadline) && <button className="btn blue full" disabled={!!c.busy} onClick={() =>
           c.act('Claiming silent win…', () => write(c.kp, 'claim_silent_win', arg.u64(Number(c.id))))}>Claim silent win</button>}
         {status === 'Answered' && <>
-          <label className="f">Award to buyer (TESTUSD, 0 to {exactUnits(BigInt(p.amount))})<input type="number" step="0.0000001" value={award} onChange={e => setAward(e.target.value)} /></label>
+          <label className="f">Award to buyer (TESTUSD, 0 to {exactUnits(BigInt(p.bond_reserved) + BigInt(p.vault_reserved))} remaining refundable)<input type="number" step="0.0000001" value={award} onChange={e => setAward(e.target.value)} /></label>
           {(c.pub === p.arbiter || c.pub === p.backup_arbiter)
             ? <><p className="mute">Enter an award first. Award 0 rules against the buyer, and the buyer deposit goes to the arbiter.</p>
-              <button className="btn blue full" disabled={!!c.busy || award.trim() === '' || toUnits(award) < 0n || (toUnits(award) === 0n && Number(award) !== 0) || toUnits(award) > BigInt(p.amount)} onClick={() => {
+              <button className="btn blue full" disabled={!!c.busy || award.trim() === '' || toUnits(award) < 0n || (toUnits(award) === 0n && Number(award) !== 0) || toUnits(award) > BigInt(p.bond_reserved) + BigInt(p.vault_reserved)} onClick={() => {
                 const units = toUnits(award);
-                const loser = units === 0n ? 'Buyer loses the dispute deposit to the arbiter.' : units >= BigInt(p.amount) ? 'Merchant loses the dispute deposit to the arbiter.' : 'Dispute deposits split the arbiter cost.';
+                const loser = units === 0n ? 'Buyer loses the dispute deposit to the arbiter.' : units >= BigInt(p.bond_reserved) + BigInt(p.vault_reserved) ? 'Merchant loses the dispute deposit to the arbiter.' : 'Dispute deposits split the arbiter cost.';
                 if (!confirm(`Rule award exactly ${exactUnits(units)} TESTUSD to the buyer? ${loser}`)) return;
                 c.act('Ruling…', () => write(c.kp, 'rule', arg.u64(Number(c.id)), arg.addr(c.pub), arg.i128(toUnits(award))));
               }}>Rule as arbiter</button></>
