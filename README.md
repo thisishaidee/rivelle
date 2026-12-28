@@ -241,7 +241,11 @@ Only what the code does:
   payment terms to rule fairly. If the merchant stays silent the
   buyer wins by default, and if both arbiters miss their periods the
   buyer is refunded in full, so a false claim can win when neither
-  arbiter rules. Depositors trust the vault manager, who approves
+  arbiter rules. Merchant limits cap the exposure, the bond pays
+  first and the vault covers the rest. This is a known trust risk
+  in the testnet version. Planned, not built: an independent
+  arbiter panel with penalties for missed deadlines. Depositors
+  trust the vault manager, who approves
   merchants and sets limits, bond ratio, fee, windows and arbiters.
   Approval and limit raises wait through a delay so depositors can
   queue an exit first, while lowering a limit and suspending apply at
