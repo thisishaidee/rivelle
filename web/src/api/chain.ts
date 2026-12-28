@@ -102,8 +102,15 @@ export async function provision(kp: S.Keypair, onStep: (s: string) => void) {
   }
   bal = await balances(pub);
   if (Number(bal.usd) < 100) {
-    onStep('Claiming 1,000 TESTUSD from the contract faucet…');
-    await write(kp, 'claim_faucet', addr(pub)); // honest failure: already claimed or pool empty throws
+    // One claim per address: a returning user who already claimed and spent
+    // below 100 must not fail setup on every load. Skip silently then, and
+    // when the pool cannot pay a full grant.
+    const claimed = await read<boolean>('faucet_claimed', addr(pub));
+    const pool = claimed ? 0n : await read<bigint>('faucet_pool');
+    if (!claimed && pool >= 10000000000n) {
+      onStep('Claiming 1,000 TESTUSD from the contract faucet…');
+      await write(kp, 'claim_faucet', addr(pub));
+    }
   }
   return balances(pub);
 }

@@ -156,4 +156,3 @@ Buyers trust the arbiter to be fair. Depositors trust the vault manager, and the
 - docs/contest.md: contest lock, deadline and judging weights.
 - docs/cctp-passkey-notes.md: verified CCTP, passkey and Blend facts with sources.
 - docs/contract-notes.md and docs/web-notes.md: build notes per surface.
-- BUILD_BRIEF.md: Haidee direction and scope order.
