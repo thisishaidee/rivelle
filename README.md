@@ -19,8 +19,7 @@ a merchant colluding with fake buyers can cost the vault at most the
 manager approved limit. That loss counted limit is the centrepiece:
 cover is pre funded, capped and priced, not promised.
 
-Built for Stellar Hacks Full Orbit by Haidee with shaydez as
-contributor. Stellar testnet only, TESTUSD demo token, not Circle USDC.
+Built for Stellar Hacks Full Orbit by Haidee. Stellar testnet only, TESTUSD demo token, not Circle USDC.
 
 Prove it in one command, no keys:
 
@@ -199,7 +198,7 @@ Merchants apply to a vault, the manager reviews, approval waits through a delay 
 
 Real now:
 - Soroban contract in contracts/ with 27 tests passing, deployed on Stellar testnet with a verified proof story.
-- React and Vite frontend in web/ by shaydez, wired end to end: live reads and signed writes for buyer, merchant and vault flows, with manager, arbiter and admin actions gated to locally imported role keys. No placeholder figures, no sample data.
+- React and Vite frontend in web/, wired end to end: live reads and signed writes for buyer, merchant and vault flows, with manager, arbiter and admin actions gated to locally imported role keys. No placeholder figures, no sample data.
 - CCTP spike in spikes/cctp/ with tested amount conversion, address checks, hook data builder and a send state machine that can never burn twice.
 - Official Circle and Stellar facts verified in docs/cctp-passkey-notes.md.
 - Role separation in the current client: no operator secret ships, so a
