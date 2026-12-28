@@ -93,8 +93,9 @@ The live app is wired end to end to this contract. Browser accounts are
 testnet keypairs in local storage, funded by Friendbot and a one time
 claim from the contract faucet pool. No operator secret ships in the
 client or this repo: manager, arbiter and admin actions sign only with
-a role testnet key locally imported by its holder. Checkout pays the seeded seed merchant orders
-remaining, 45 TESTUSD each, expiring Mar 23, 2027.
+a role testnet key locally imported by its holder. Checkout uses
+the remaining pre-created orders from the demo merchant, 45 TESTUSD
+each, expiring Mar 23, 2027.
 Every screen reads live contract state. Run log:
 docs/live-run.txt. Reprove it with local operator keys:
 `node scripts/e2e-live.mjs`.
@@ -182,12 +183,13 @@ Real now:
 - React and Vite frontend in web/ by shaydez, wired end to end: live reads and signed writes for buyer, merchant and vault flows, with manager, arbiter and admin actions gated to locally imported role keys. No placeholder figures, no sample data.
 - CCTP spike in spikes/cctp/ with tested amount conversion, address checks, hook data builder and a send state machine that can never burn twice.
 - Official Circle and Stellar facts verified in docs/cctp-passkey-notes.md.
+- Role separation in the current client: no operator secret ships, so a
+  visitor cannot act as manager, arbiter or admin. Balances, payments,
+  disputes and shares are read from chain.
 
 Simulated:
-- Role separation is real in the current client: no operator secret
-  ships, so a visitor cannot act as manager, arbiter or admin. The
-  seed merchant is seeded at deploy time and its orders are precreated.
-  Balances, payments, disputes and shares are read from chain.
+- The seed merchant is seeded at deploy time and its checkout orders
+  are pre-created, so judges do not wait for merchant approval.
 
 Missing or later:
 - Passkey smart account checkout with relayer, real CCTP transfers, indexer, keeper service, evidence storage, notifications, account recovery.

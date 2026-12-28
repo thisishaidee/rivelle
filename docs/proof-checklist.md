@@ -4,7 +4,7 @@ Contest: Stellar Hacks Full Orbit. Deadline Dec 29, 2026 at 9pm Lagos time. Judg
 
 ## Done and verified
 
-- Contract tests: 25 pass. Run cd contracts and cargo test. Web build: cd web and npm run build.
+- Contract tests: 27 pass. Run cd contracts and cargo test. Web build: cd web and npm run build.
 - CCTP spike tests: 37 pass. Run cd spikes/cctp and node --test.
 - CCTP, passkey and Blend facts verified from official Circle and Stellar docs in docs/cctp-passkey-notes.md.
 - Seven testnet accounts funded with Friendbot XLM. Public addresses in docs/testnet-accounts.md.

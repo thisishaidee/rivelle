@@ -5,8 +5,9 @@ file. If another doc disagrees with this file, this file wins and the other
 doc is the bug. Testnet only. No real money. Nothing here is a mainnet
 deployment.
 
-Last updated Dec 25, 2026, after frontend audit fixes through 9ac890b
-redeployed live. Contract facts from the Dec 23, 2026 fresh redeploy
+Last updated Dec 28, 2026, after the keyless full flow run on live
+CB42 and a local cargo test run printing 27 passed. Contract facts
+from the Dec 23, 2026 fresh redeploy
 with 90 day seeded orders. The recorded 42 transaction proof run
 below is unchanged and ran on the earlier proof contract, not live CB42.
 
@@ -17,9 +18,11 @@ below is unchanged and ran on the earlier proof contract, not live CB42.
 - Live Rivelle contract: `CB42AU5MYRQZW6SRRFGTDJH2Y7ZITMVOYERVQIMSEMRWZDZV6FZG4TIC`
 - Contract explorer: https://stellar.expert/explorer/testnet/contract/CB42AU5MYRQZW6SRRFGTDJH2Y7ZITMVOYERVQIMSEMRWZDZV6FZG4TIC
 - Live TESTUSD token SAC: `CAZNAXRMSSWYWWZ3LYEM664ORVCZUBRQB4CFIXYQOMQRI74JNZ6AJVTX`
-- Vault 1 seeded with 20,000 TESTUSD, seed merchant active, seeded orders
-  remaining of 45 TESTUSD each expiring Mar 23, 2027, 90 days after deploy, so
-  judges can pay through and after the contest window. Contract faucet
+- Vault 1 seeded with 20,000 TESTUSD, seed merchant active. Checkout
+  uses the remaining pre-created orders from the demo merchant,
+  45 TESTUSD each, expiring Mar 23, 2027, 90 days after deploy, so
+  judges can pay through and after the contest window. The live app
+  shows how many seeded orders are left. Contract faucet
   pool funded with 200,000 TESTUSD for one 1,000 TESTUSD claim per
   address.
 - Fresh operator accounts were generated at deploy time. Their secrets
@@ -36,6 +39,27 @@ below is unchanged and ran on the earlier proof contract, not live CB42.
   cannot be merchant or manager, buyer cannot be merchant or arbiter,
   terms are bounded, and both arbiters missing refunds the buyer in
   full. Audit: docs/audit-2026-12-23.md.
+
+## Keyless full flow run on live CB42, Dec 28, 2026
+
+Run with no operator keys:
+`cd scripts && npm install && node full-flow-keyless.mjs`.
+Six fresh Friendbot accounts claimed faucet TESTUSD, created a new
+vault on the live contract, then ran deposit, merchant apply, manager
+review and approve, bond, the real 14 minute approval delay,
+activation, order, pay, dispute, merchant answer, arbiter full refund
+ruling and buyer claim. The run completed: buyer paid 45 TESTUSD,
+merchant received 44.10 at once, bond 9 and vault 36 were reserved,
+and the buyer claimed 47.25 TESTUSD, the 45 refund plus the 2.25
+dispute deposit back.
+
+- Contract: `CB42AU5MYRQZW6SRRFGTDJH2Y7ZITMVOYERVQIMSEMRWZDZV6FZG4TIC`
+- Vault created by this run: 3
+- Order: 33, payment: 9
+- Create vault: [509d0f3a3cb1e8d687b630abc61005006ed7ee0fa74e652bb28b774c4ac9de2b](https://stellar.expert/explorer/testnet/tx/509d0f3a3cb1e8d687b630abc61005006ed7ee0fa74e652bb28b774c4ac9de2b)
+- Payment: [f824e5108016c51a5ebf4226ba8ef5c2cdddb0752a0f0cea564923ecd2816862](https://stellar.expert/explorer/testnet/tx/f824e5108016c51a5ebf4226ba8ef5c2cdddb0752a0f0cea564923ecd2816862)
+- Full refund ruling: [452b998b6010a2b32f7c7f78763bd99694282ef255443c7beecadd25eba353dc](https://stellar.expert/explorer/testnet/tx/452b998b6010a2b32f7c7f78763bd99694282ef255443c7beecadd25eba353dc)
+- Buyer claim: [bea1d8e600c8b5a2dd31d01731e27448c8ac2d7f8df075b59cfcba18fd3d62da](https://stellar.expert/explorer/testnet/tx/bea1d8e600c8b5a2dd31d01731e27448c8ac2d7f8df075b59cfcba18fd3d62da)
 
 ## Recorded 42 transaction proof run
 
@@ -110,7 +134,7 @@ Run these before changing code. Counts below are the counts at last update.
 | --- | --- | --- |
 | Web build | `cd web && npm run build` | clean |
 | CCTP spike | `cd spikes/cctp && node --test` | 37 pass |
-| Contract | `cd contracts && cargo test` | 25 pass |
+| Contract | `cd contracts && cargo test` | 27 pass |
 
 ## Toolchain
 
