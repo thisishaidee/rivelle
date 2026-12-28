@@ -848,3 +848,178 @@ fn manager_cannot_approve_self_as_merchant_to_drain_vault() {
     );
     assert_eq!(activation, fix.now() + 840);
 }
+
+#[test]
+fn wrong_role_is_rejected_for_restricted_calls() {
+    // Role layer: even with every signature mocked, a stranger in the
+    // manager, buyer, merchant or arbiter slot must be refused with
+    // Unauthorized, and state must not move.
+    let fix = Fix::new();
+    let client = fix.client();
+
+    // Manager slot, application stage.
+    let pending = client.create_vault(&fix.manager, &fix.hash(1));
+    client.apply(&pending, &fix.merchant, &fix.hash(2), &(1_000 * U), &(100 * U));
+    assert_eq!(
+        client.try_review_application(&pending, &fix.stranger, &fix.merchant),
+        Err(Ok(Error::Unauthorized))
+    );
+    assert_eq!(
+        client.try_approve_merchant(
+            &pending, &fix.stranger, &fix.merchant, &(1_000 * U), &2_000, &200,
+            &WINDOW, &RESPONSE, &RULING, &fix.arbiter, &fix.backup,
+        ),
+        Err(Ok(Error::Unauthorized))
+    );
+    assert_eq!(
+        client.try_reject_merchant(&pending, &fix.stranger, &fix.merchant, &fix.hash(9)),
+        Err(Ok(Error::Unauthorized))
+    );
+    assert_eq!(
+        client.get_merchant(&pending, &fix.merchant).status,
+        MerchantStatus::Submitted
+    );
+
+    // Manager slot, active and suspended stages.
+    let vault_id = fix.active_vault(500 * U, 100 * U, 1_000 * U);
+    assert_eq!(
+        client.try_suspend_merchant(&vault_id, &fix.stranger, &fix.merchant),
+        Err(Ok(Error::Unauthorized))
+    );
+    assert_eq!(
+        client.try_set_limit(&vault_id, &fix.stranger, &fix.merchant, &(10 * U)),
+        Err(Ok(Error::Unauthorized))
+    );
+    client.suspend_merchant(&vault_id, &fix.manager, &fix.merchant);
+    assert_eq!(
+        client.try_resume_merchant(&vault_id, &fix.stranger, &fix.merchant),
+        Err(Ok(Error::Unauthorized))
+    );
+    assert_eq!(
+        client.get_merchant(&vault_id, &fix.merchant).status,
+        MerchantStatus::Suspended
+    );
+    assert_eq!(client.get_merchant(&vault_id, &fix.merchant).limit, 1_000 * U);
+
+    // Buyer, merchant and arbiter slots on a live dispute.
+    let live = fix.active_vault(500 * U, 100 * U, 1_000 * U);
+    let payment_id = fix.pay_new(live, 100 * U);
+    assert_eq!(
+        client.try_open_dispute(&payment_id, &fix.stranger, &fix.hash(4)),
+        Err(Ok(Error::Unauthorized))
+    );
+    assert_eq!(client.get_payment(&payment_id).status, PaymentStatus::Open);
+    fix.dispute(payment_id);
+    assert_eq!(
+        client.try_answer_dispute(&payment_id, &fix.stranger, &fix.hash(5), &false),
+        Err(Ok(Error::Unauthorized))
+    );
+    assert_eq!(
+        client.try_voluntary_refund(&payment_id, &fix.stranger, &(10 * U)),
+        Err(Ok(Error::Unauthorized))
+    );
+    assert_eq!(client.get_payment(&payment_id).status, PaymentStatus::Disputed);
+    fix.answer(payment_id);
+    assert_eq!(
+        client.try_rule(&payment_id, &fix.stranger, &(100 * U)),
+        Err(Ok(Error::Unauthorized))
+    );
+    // Buyer and merchant cannot rule their own case either.
+    assert_eq!(
+        client.try_rule(&payment_id, &fix.buyer, &(100 * U)),
+        Err(Ok(Error::Unauthorized))
+    );
+    assert_eq!(
+        client.try_rule(&payment_id, &fix.merchant, &0),
+        Err(Ok(Error::Unauthorized))
+    );
+    assert_eq!(client.get_payment(&payment_id).status, PaymentStatus::Answered);
+}
+
+#[test]
+fn unsigned_calls_are_rejected_for_every_restricted_function() {
+    // Signature layer: set_auths with no entries disables mocking, so
+    // every require_auth check fails as it would for an unsigned call
+    // on the network. Correct role addresses and valid arguments are
+    // used throughout, so authorization is the only thing missing.
+    let fix = Fix::new();
+    let client = fix.client();
+    let vault_id = fix.active_vault(500 * U, 100 * U, 1_000 * U);
+    let payment_id = fix.pay_new(vault_id, 100 * U);
+    fix.dispute(payment_id);
+    fix.answer(payment_id);
+    let order_id = client.create_order(
+        &vault_id,
+        &fix.merchant,
+        &(10 * U),
+        &fix.hash(3),
+        &(fix.now() + 100_000),
+    );
+
+    fix.env.set_auths(&[]);
+
+    assert!(client.try_fund_faucet(&fix.stranger, &(10 * U)).is_err());
+    assert!(client.try_claim_faucet(&fix.stranger).is_err());
+    assert!(client.try_set_paused(&true).is_err());
+    assert!(client.try_create_vault(&fix.manager, &fix.hash(1)).is_err());
+    assert!(client.try_deposit(&vault_id, &fix.depositor, &(10 * U)).is_err());
+    assert!(client.try_withdraw(&vault_id, &fix.depositor, &1).is_err());
+    assert!(client.try_request_exit(&vault_id, &fix.depositor, &1).is_err());
+    assert!(client.try_claim_exit(&vault_id, &fix.depositor).is_err());
+    assert!(client
+        .try_apply(&vault_id, &fix.stranger, &fix.hash(2), &(100 * U), &(10 * U))
+        .is_err());
+    assert!(client
+        .try_review_application(&vault_id, &fix.manager, &fix.merchant)
+        .is_err());
+    assert!(client
+        .try_approve_merchant(
+            &vault_id, &fix.manager, &fix.merchant, &(1_000 * U), &2_000, &200,
+            &WINDOW, &RESPONSE, &RULING, &fix.arbiter, &fix.backup,
+        )
+        .is_err());
+    assert!(client
+        .try_reject_merchant(&vault_id, &fix.manager, &fix.merchant, &fix.hash(9))
+        .is_err());
+    assert!(client.try_activate_merchant(&vault_id, &fix.merchant).is_err());
+    assert!(client
+        .try_suspend_merchant(&vault_id, &fix.manager, &fix.merchant)
+        .is_err());
+    assert!(client
+        .try_resume_merchant(&vault_id, &fix.manager, &fix.merchant)
+        .is_err());
+    assert!(client
+        .try_set_limit(&vault_id, &fix.manager, &fix.merchant, &(10 * U))
+        .is_err());
+    assert!(client.try_post_bond(&vault_id, &fix.merchant, &(10 * U)).is_err());
+    assert!(client
+        .try_withdraw_bond(&vault_id, &fix.merchant, &(10 * U))
+        .is_err());
+    assert!(client
+        .try_create_order(
+            &vault_id,
+            &fix.merchant,
+            &(10 * U),
+            &fix.hash(3),
+            &(fix.now() + 100_000),
+        )
+        .is_err());
+    assert!(client.try_pay(&order_id, &fix.buyer).is_err());
+    assert!(client
+        .try_open_dispute(&payment_id, &fix.buyer, &fix.hash(4))
+        .is_err());
+    assert!(client
+        .try_answer_dispute(&payment_id, &fix.merchant, &fix.hash(5), &false)
+        .is_err());
+    assert!(client.try_rule(&payment_id, &fix.arbiter, &(100 * U)).is_err());
+    assert!(client
+        .try_voluntary_refund(&payment_id, &fix.merchant, &(10 * U))
+        .is_err());
+    assert!(client.try_claim(&fix.buyer).is_err());
+
+    // Nothing moved: not paused, dispute still answered, order unpaid.
+    fix.env.mock_all_auths();
+    assert!(!client.is_paused());
+    assert_eq!(client.get_payment(&payment_id).status, PaymentStatus::Answered);
+    assert_eq!(client.get_order(&order_id).payment_id, 0);
+}
