@@ -190,7 +190,7 @@ function Checkout(c: any) {
   async function createAndPay() {
     const r = await c.act('Finding a seeded order…', async () => {
       const open = await pickSeeded();
-      if (!open) throw new Error('Seeded orders are used up. A merchant can create a fresh payment link.');
+      if (!open) throw new Error('No seeded orders are left. Paste an order ID from a merchant payment link, or ask a merchant to create a fresh order. Nothing has been charged.');
       return { hash: '', ret: open.id };
     });
     if (r?.ret != null) setOrderId(String(r.ret));
@@ -201,8 +201,11 @@ function Checkout(c: any) {
   const lowBalance = order && balanceUnits != null && balanceUnits < BigInt(order.amount);
   const lowCover = order && merchant && cover != null && cover < BigInt(order.amount) - (BigInt(order.amount) * BigInt(merchant.bond_bps) + 9999n) / 10000n;
   const lowBond = order && merchant && BigInt(merchant.free_bond) < (BigInt(order.amount) * BigInt(merchant.bond_bps) + 9999n) / 10000n;
-  const payBlocked = !order || paid || expired || paused || lowBalance || lowCover || lowBond || !!merchantErr || !merchant;
+  const walletReady = !!c.pub && c.bal != null;
+  const payBlocked = !order || paid || expired || paused || lowBalance || lowCover || lowBond || !!merchantErr || !merchant || !walletReady;
   async function pay() {
+    if (!walletReady) { c.notify('Wallet not ready yet. Wait for account setup to finish, or refresh. If this stays, open Account to check your key.', 'err'); return; }
+    if (lowBalance) { c.notify(`Not enough TESTUSD: you have ${fmtNum(c.bal.usd)}, this order needs ${money(order.amount)}. Claim the faucet grant on Account if you have not yet, then retry.`, 'err'); return; }
     if (!orderValid) { c.notify('Enter a valid order ID', 'err'); return; }
     const r = await c.act('Paying with cover…', () => write(c.kp, 'pay', arg.u64(Number(orderId)), arg.addr(c.pub)));
     if (r?.ret != null) { go('purchase/' + String(r.ret)); return; }
@@ -227,7 +230,9 @@ function Checkout(c: any) {
         <Line a="Arbiter" b={merchant ? short(merchant.arbiter) : '…'} />
         <Line a="Backup arbiter" b={merchant ? short(merchant.backup_arbiter) : '…'} />
         <Line a="Cover available" b={cover != null ? money(cover) : '…'} />
-        <button className="btn blue full" disabled={!!c.busy || seeded?.left === 0} onClick={createAndPay}>{seeded?.left === 0 ? 'Seeded orders used up' : 'Use a seeded order'}</button>
+        <button className="btn blue full" disabled={!!c.busy || seeded?.left === 0} onClick={createAndPay}>{seeded?.left === 0 ? 'No seeded orders left' : 'Use a seeded order'}</button>
+        {seeded?.left === 0 && <p className="warn">No seeded orders are left, so there is nothing to pay here yet. Paste an order ID from a merchant payment link on the right, or ask a merchant to create a fresh order. Nothing has been charged.</p>}
+        {!walletReady && <p className="warn">Wallet not ready yet. Your testnet account is still being set up, so paying is held. Wait a moment or refresh. If this stays, open Account to check your key.</p>}
       </Card>
       <Card title="Pay an order">
         <label className="f">Order ID<input value={orderId} onChange={e => setOrderId(e.target.value)} placeholder="From a payment link" /></label>
@@ -237,7 +242,7 @@ function Checkout(c: any) {
           <Line a="Expires" b={`${new Date(Number(order.expiry) * 1000).toLocaleString()} (${left(Number(order.expiry), c.now)})`} />
           <Line a="Status" b={paid ? 'Paid, payment ' + order.payment_id : expired ? 'Expired' : 'Unpaid'} />
           {paused && <p className="warn">New payments are paused right now.</p>}
-          {lowBalance && <p className="warn">Your balance is below this order amount.</p>}
+          {lowBalance && <p className="warn">Not enough TESTUSD: you have {fmtNum(c.bal.usd)} TESTUSD, this order needs {money(order.amount)}. Claim the faucet grant on Account if you have not yet, then retry. Nothing has been charged.</p>}
           {lowCover && <p className="warn">Vault cover available is below what this order needs.</p>}
           {lowBond && <p className="warn">Merchant free bond is below what this order needs.</p>}
           {merchantErr && <p className="warn">Merchant terms could not be read, so paying is held. Refresh to retry.</p>}

@@ -167,7 +167,7 @@ Merchants apply to a vault, the manager reviews, approval waits through a delay 
 ## What is real, simulated and missing
 
 Real now:
-- Soroban contract in contracts/ with 25 tests passing, deployed on Stellar testnet with a verified proof story.
+- Soroban contract in contracts/ with 27 tests passing, deployed on Stellar testnet with a verified proof story.
 - React and Vite frontend in web/ by shaydez, wired end to end: live reads and signed writes for buyer, merchant and vault flows, with manager, arbiter and admin actions gated to locally imported role keys. No placeholder figures, no sample data.
 - CCTP spike in spikes/cctp/ with tested amount conversion, address checks, hook data builder and a send state machine that can never burn twice.
 - Official Circle and Stellar facts verified in docs/cctp-passkey-notes.md.
@@ -204,6 +204,50 @@ The 42 transaction proof run is on proof contract CAUZLU55X3DYM3EWZ5ZTD2QI54AG4L
     cd scripts && node verify-proof.mjs
 
 The proof used a clearly labelled demo token issued for the run, not Circle USDC. Full log in docs/proof-run.log, summary in docs/proof-checklist.md. Nothing here uses real money. Testnet only.
+
+## Trust, who pays, who earns, who loses
+
+Only what the code does:
+
+- Who pays for cover: the merchant posts bond, and the first slice of
+  every refund comes from that bond. Vault depositors fund the second
+  slice. The merchant also pays the fee, deducted from the payout, and
+  the fee lands in the vault as unreserved money. The buyer pays the
+  order amount, plus a dispute deposit only if they dispute. The
+  merchant posts a matching deposit only if they answer.
+- Who earns: depositors earn through share value, which rises when
+  fees land and falls when the vault pays an award. The arbiter earns
+  the losing side dispute deposit, half from each side on a partial
+  award. On a silent merchant or lapsed arbiter outcome both deposits
+  return and the arbiter earns nothing. Nobody is promised a yield.
+- Who loses: on a buyer win the merchant loses the bond slice first
+  and depositors lose the vault slice, counted against the merchant
+  limit. On a failed claim the buyer loses their deposit to the
+  arbiter. Queued depositors still share fees and losses until paid,
+  and only unreserved money can be withdrawn, so reserved cover
+  cannot leave early. The fairness limit below still applies.
+- Trust: buyers trust the arbiter and backup arbiter named in the
+  payment terms to rule fairly. If the merchant stays silent the
+  buyer wins by default, and if both arbiters miss their periods the
+  buyer is refunded in full, so a false claim can win when neither
+  arbiter rules. Depositors trust the vault manager, who approves
+  merchants and sets limits, bond ratio, fee, windows and arbiters.
+  Approval and limit raises wait through a delay so depositors can
+  queue an exit first, while lowering a limit and suspending apply at
+  once. The delay does not remove manager trust, and a dishonest
+  manager using separate merchant, buyer and arbiter addresses can
+  still extract up to an approved limit. The admin can pause new
+  payments only; disputes, refunds, claims and free withdrawals keep
+  working while paused. Evidence is a hash commitment only: the note
+  text is not stored, so the arbiter cannot read evidence in the app.
+- Storage TTL: writes extend the entries they touch toward 200,000
+  ledgers, about 11.6 days at 5 second ledgers, and loading a vault,
+  merchant, order or payment extends that entry the same way. Share,
+  queued and claimable balances extend on write, not on read. Terms
+  can run far longer, up to a 60 day dispute window plus 30 day
+  response and two 30 day ruling periods, and there is no keeper
+  service, so long lived records need periodic touches or an external
+  TTL extension before they archive.
 
 ## Limits we state openly
 
