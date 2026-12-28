@@ -69,6 +69,14 @@ Live contract on Stellar testnet:
 `CB42AU5MYRQZW6SRRFGTDJH2Y7ZITMVOYERVQIMSEMRWZDZV6FZG4TIC`
 Explorer: https://stellar.expert/explorer/testnet/contract/CB42AU5MYRQZW6SRRFGTDJH2Y7ZITMVOYERVQIMSEMRWZDZV6FZG4TIC
 
+Latest live payment and dispute win on this contract, seeded order 4,
+payment 6, buyer paid 45 TESTUSD, merchant answered, arbiter ruled a
+full refund and the buyer claimed 47.25 TESTUSD:
+
+- Payment: https://stellar.expert/explorer/testnet/tx/a5fbc14408ff0fea7d0abf66a5d7b0753ebd15ad611528bac210fcf484734e55
+- Dispute win ruling: https://stellar.expert/explorer/testnet/tx/b47b13105486ec7418a57c4e8ac496196adf678bd44ec67ca34db7e997abc6eb
+- Buyer claim: https://stellar.expert/explorer/testnet/tx/8ddf93659d3d2ce686150e4eeb0414e5d06b2aa23637a545d7ea3243e7b4c1e5
+
 TESTUSD token: `CAZNAXRMSSWYWWZ3LYEM664ORVCZUBRQB4CFIXYQOMQRI74JNZ6AJVTX`.
 The live app is wired end to end to this contract. Browser accounts are
 testnet keypairs in local storage, funded by Friendbot and a one time
