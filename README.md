@@ -2,12 +2,13 @@
 
 **Paid now. Covered still.**
 
-Merchants get paid now. Buyers can still get money back. Rivelle is
-stablecoin checkout on Stellar that separates payout from protection:
-the merchant is settled in the same transaction, while separate cover
-money is reserved at that same moment to refund the buyer in full if a
-dispute is won. No escrow wait for the seller, no unprotected payment
-for the buyer.
+Escrow protects buyers by making merchants wait. Rivelle pays the
+merchant at once and reserves separate cover for the buyer.
+
+Rivelle is stablecoin checkout on Stellar that separates payout from
+protection: the merchant is settled in the same transaction, while
+separate cover money is reserved at that same moment to refund the
+buyer in full if a dispute is won.
 
 The reserve has two slices, merchant bond first and underwriting vault
 second. Every open payment is fully reserved, reserved money cannot be
@@ -27,23 +28,33 @@ Expected final line: `verified 42 of 42`.
 
 ## Who this is for first
 
-First user: a cross border digital seller, for example a creator or indie
-store selling downloads, game items or AI services to buyers in other
-countries who pay in stablecoins. Today that seller picks between two
-bad options: direct payment, where a first time buyer has no refund path
-and often walks away, or escrow, where the seller waits out the whole
-dispute window before touching the money.
+First target user, as a hypothesis and not validated demand: small
+social media sellers taking stablecoin payment from buyers who do not
+know them yet. The hypothesis is that these sellers lose first sales
+when buyers fear there is no refund path, and cannot afford to wait
+out an escrow dispute window for cash they need to restock or deliver.
+We have not validated this with sellers yet, and we claim no users,
+partners or revenue.
 
-Worked sale at demo terms: buyer pays 100, merchant receives 98 at once,
-2 fee goes to the vault, and cover is reserved in the same transaction,
-20 from merchant bond and 80 from the underwriting vault. If goods never
-arrive and the buyer wins the dispute, the refund comes from that
-reserve, bond first, never by clawing back the settled 98. If the window
-closes quietly, the bond slice frees up to back the next sale. The bond
-is working capital and skin in the game, the fee is the price of payout
-today plus buyer trust, and the vault loss on one merchant is capped by
-the manager approved limit, losses counted. Full numbers, depositor risk
-and the escrow comparison: docs/economics.md.
+Worked example at the demo terms the contract tests use, 20 percent
+merchant bond, 2 percent fee, dispute deposit 5 percent. Order amount
+100. At payment the merchant receives 98 at once, the 2 fee goes to
+the vault, and cover of 100 is reserved in the same transaction: 20
+from the merchant bond and 80 from the underwriting vault. The fee
+never counts toward cover for the payment that produced it.
+
+| Outcome | Buyer | Merchant | Vault and arbiter |
+|---|---|---|---|
+| No dispute, window closes | Paid 100, goods received, nothing more | Keeps 98, the reserved 20 bond slice frees up for the next sale | Vault keeps the 2 fee, reserved 80 frees up |
+| Valid claim, arbiter awards full 100 | Posts 5 deposit to dispute, gets 100 refund plus the 5 deposit back, 105 claimable | Keeps the settled 98, loses the 20 bond slice to the refund and the 5 answer deposit to the arbiter | Vault pays 80 of the refund, net vault loss 78 after the 2 fee, arbiter earns the merchant 5 deposit |
+| False claim, arbiter awards 0 | Posts 5 deposit, gets no refund and loses the 5 deposit | Keeps 98, answer deposit returned, reserved 20 bond slice frees up | Vault pays nothing and keeps the 2 fee, arbiter earns the buyer 5 deposit |
+
+These numbers are checked against the contract tests:
+full_reserve_and_instant_payout, close_expired_releases_reserve_untouched,
+silent_merchant_loses_in_full and false_claim_costs_the_deposit.
+
+Next validation: interview 10 sellers about upfront payment trust and
+willingness to post a bond.
 
 ## Why not escrow
 
