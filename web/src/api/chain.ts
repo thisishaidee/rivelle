@@ -79,12 +79,29 @@ export async function read<T = any>(fn: string, ...args: S.xdr.ScVal[]): Promise
 export const arg = { addr, u64, u32, i128, bool };
 
 /* ---- provisioning: friendbot + trustline + faucet ---- */
+/* Balances read from Soroban RPC ledger entries, not Horizon: a Horizon
+   error body has no balances array, so the old read reported 0 for a
+   restored account holding 1,000 TESTUSD on chain. The trustline key is
+   built from the configured asset code and issuer, whose derived SAC is
+   the configured tokenId. A missing account or trustline entry is a real
+   zero; an RPC failure throws instead of masquerading as zero. */
+const unitsToDecimal = (units: bigint) => `${units / U}.${(units % U).toString().padStart(7, '0')}`;
+async function ledgerBalances(pub: string) {
+  const accountId = S.Keypair.fromPublicKey(pub).xdrAccountId();
+  const asset = new S.Asset(config.assetCode, config.assetIssuer).toTrustLineXdrObject();
+  const { entries } = await server.getLedgerEntries(
+    S.xdr.LedgerKey.account(new S.xdr.LedgerKeyAccount({ accountId })),
+    S.xdr.LedgerKey.trustline(new S.xdr.LedgerKeyTrustLine({ accountId, asset })));
+  let xlm = 0n, usd = 0n, hasTrustline = false;
+  for (const e of entries as any[]) {
+    if (e.val?.account) xlm = BigInt(e.val.account.balance);
+    if (e.val?.trustLine) { hasTrustline = true; usd = BigInt(e.val.trustLine.balance); }
+  }
+  return { xlm: unitsToDecimal(xlm), usd: unitsToDecimal(usd), hasTrustline };
+}
 export async function balances(pub: string): Promise<{ xlm: string; usd: string }> {
-  const r = await fetch(`https://horizon-testnet.stellar.org/accounts/${pub}`);
-  if (r.status === 404) return { xlm: '0', usd: '0' };
-  const d = await r.json();
-  const get = (code?: string) => d.balances?.find((b: any) => code ? b.asset_code === code && b.asset_issuer === config.assetIssuer : b.asset_type === 'native')?.balance ?? '0';
-  return { xlm: get(), usd: get(config.assetCode) };
+  const { xlm, usd } = await ledgerBalances(pub);
+  return { xlm, usd };
 }
 export async function provision(kp: S.Keypair, onStep: (s: string) => void) {
   const pub = kp.publicKey();
@@ -95,8 +112,7 @@ export async function provision(kp: S.Keypair, onStep: (s: string) => void) {
     for (let i = 0; i < 20 && Number((bal = await balances(pub)).xlm) < 5; i++) await new Promise(r => setTimeout(r, 1500));
   }
   const asset = new S.Asset(config.assetCode, config.assetIssuer);
-  const acct = await fetch(`https://horizon-testnet.stellar.org/accounts/${pub}`).then(r => r.json());
-  if (!acct.balances?.some((b: any) => b.asset_code === config.assetCode && b.asset_issuer === config.assetIssuer)) {
+  if (!(await ledgerBalances(pub)).hasTrustline) {
     onStep('Adding TESTUSD trustline…');
     await send(kp, [S.Operation.changeTrust({ asset })], true);
   }
