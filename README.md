@@ -1,10 +1,29 @@
 # Rivelle
 
-Stablecoin checkout with instant merchant payout and a buyer dispute window, built for Stellar Hacks Full Orbit. Deadline Dec 29, 2026 at 9pm Lagos time.
+**Paid now. Covered still.**
 
-Product name Rivelle was locked by Haidee on Dec 22, 2026. Earlier working name was Recourse.
+Merchants get paid now. Buyers can still get money back. Rivelle is
+stablecoin checkout on Stellar that separates payout from protection:
+the merchant is settled in the same transaction, while separate cover
+money is reserved at that same moment to refund the buyer in full if a
+dispute is won. No escrow wait for the seller, no unprotected payment
+for the buyer.
 
-Team: Haidee and shaydez in a contributor role. This is a two person team build.
+The reserve has two slices, merchant bond first and underwriting vault
+second. Every open payment is fully reserved, reserved money cannot be
+withdrawn, and the merchant limit counts vault losses already paid, so
+a merchant colluding with fake buyers can cost the vault at most the
+manager approved limit. That loss counted limit is the centrepiece:
+cover is pre funded, capped and priced, not promised.
+
+Built for Stellar Hacks Full Orbit by Haidee with shaydez as
+contributor. Stellar testnet only, TESTUSD demo token, not Circle USDC.
+
+Prove it in one command, no keys:
+
+    cd scripts && node verify-proof.mjs
+
+Expected final line: `verified 42 of 42`.
 
 ## Who this is for first
 
@@ -25,6 +44,22 @@ is working capital and skin in the game, the fee is the price of payout
 today plus buyer trust, and the vault loss on one merchant is capped by
 the manager approved limit, losses counted. Full numbers, depositor risk
 and the escrow comparison: docs/economics.md.
+
+## Why not escrow
+
+|  | Direct stablecoin payment | Escrow refund design | Rivelle |
+|---|---|---|---|
+| Merchant paid | At once | After dispute window, or early withdrawal terms | At once, less fee |
+| Buyer refund path | None once sent | From the held payment | From cover reserved at checkout |
+| Who funds protection | Nobody | The merchant sale itself | Merchant bond first, underwriting vault second |
+| Fraud cap | Not applicable | Held amount | Loss counted merchant limit caps vault loss |
+| Cost shape | No fee, no trust | Merchant cash flow locked | Explicit fee plus bond working capital |
+
+Escrow is simpler where a merchant can wait. Rivelle is for sellers
+where cash flow and first purchase trust decide the sale. The closest
+known design, Circle Refund Protocol, holds payment in escrow with an
+arbiter. Rivelle never holds the sale: settlement and cover are two
+separate pots moving in one transaction.
 
 ## Live app
 
@@ -176,8 +211,6 @@ Buyers trust the arbiter to be fair. Depositors trust the vault manager, and the
 - docs/architecture.md: dispute flow, cover maths, shares, delay, CCTP risks, TTL risks, trust limits.
 - docs/invariants.md: each invariant mapped to test names and transaction proof.
 - docs/contract-interface.md: exact public methods, read paths, events and errors for frontend wiring.
-- docs/decisions.md: decision log.
 - docs/proof-checklist.md: what judges can verify and what is still open.
-- docs/contest.md: contest lock, deadline and judging weights.
 - docs/cctp-passkey-notes.md: verified CCTP, passkey and Blend facts with sources.
 - docs/contract-notes.md and docs/web-notes.md: build notes per surface.
