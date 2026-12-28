@@ -33,7 +33,7 @@ names in `contracts/rivelle/src/test.rs`. Run them with
 | Claimable credits mean one blocked recipient cannot freeze settlement | Settlement paths credit claimable balances in dispute tests, then `claim` withdraws | Buyer and arbiter claims after rulings | Proved for normal claim path. Blocked recipient scenario is roadmap |
 | Cross chain send retry never burns twice | Spike state machine tests in `spikes/cctp/test/state-machine.test.mjs` | No real transfer yet | Proved by spike tests, real transfer roadmap |
 | CCTP hook data names buyer account and forwarder fields are built in code, secret seeds refused as destinations | Spike tests in `spikes/cctp/test/hook.test.mjs` and `addresses.test.mjs` | No real transfer yet | Proved by spike tests, real transfer roadmap |
-| Passkey checkout pays through a payment link with sponsored fees | No contract test. Web demo passkey attempt is labelled with fallback | No transaction yet | Roadmap |
+| Passkey checkout pays through a payment link with sponsored fees | No contract test. Not built in the web app | No transaction yet | Roadmap |
 | Strict first in first out exit queue across depositors | No test. Known gap in contract notes | Exit claim proved for one depositor only | Roadmap |
 | Probation cap for new merchants enforced in code | No test. Demo terms set a small first limit instead | Limit of 170 set by manager in proof | Roadmap |
 | Keeper bumps storage TTL before archival for long dispute windows | Bump entry points exist. No keeper service test | No long window story | Roadmap |

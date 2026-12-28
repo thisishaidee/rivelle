@@ -2,6 +2,8 @@
 
 **Paid now. Covered still.**
 
+Demo video, 1 minute 13 seconds: https://youtu.be/ixnG7Bao_C4
+
 Escrow protects buyers by making merchants wait. Rivelle pays the
 merchant at once and reserves separate cover for the buyer.
 
@@ -52,6 +54,23 @@ never counts toward cover for the payment that produced it.
 These numbers are checked against the contract tests:
 full_reserve_and_instant_payout, close_expired_releases_reserve_untouched,
 silent_merchant_loses_in_full and false_claim_costs_the_deposit.
+
+Depositor break even at these terms, per 100 of sales volume. Fee
+income is 2. Vault loss is 80 percent of the volume buyers win in
+disputes, because bond pays the first 20 percent of each refund.
+
+| Won dispute volume | Fee income | Vault loss | Net to vault |
+|---|---|---|---|
+| 0 percent | 2.00 | 0.00 | +2.00 |
+| 1 percent | 2.00 | 0.80 | +1.20 |
+| 2.5 percent | 2.00 | 2.00 | 0.00 |
+| 5 percent | 2.00 | 4.00 | -2.00 |
+| 10 percent | 2.00 | 8.00 | -6.00 |
+
+Break even is a 2.5 percent won dispute rate: 2 divided by 80.
+Above that, depositors lose unless the manager raises the fee or
+bond, cuts the limit, or suspends the merchant. Full economics:
+docs/economics.md.
 
 Next validation: interview 10 sellers about upfront payment trust and
 willingness to post a bond.
@@ -257,9 +276,11 @@ Only what the code does:
   payments only; disputes, refunds, claims and free withdrawals keep
   working while paused. Evidence is a hash commitment only: the note
   text is not stored, so the arbiter cannot read evidence in the app.
-- Storage TTL: writes extend the entries they touch toward 200,000
-  ledgers, about 11.6 days at 5 second ledgers, and loading a vault,
-  merchant, order or payment extends that entry the same way. Share,
+- Storage TTL: an entry is extended to 200,000
+  ledgers only once it has 100,000 or fewer left. A new testnet entry
+  starts at 120,960, about 7 days, so creation does not extend it.
+  Loading a vault, merchant, order or payment extends that entry the
+  same way. Share,
   queued and claimable balances extend on write, not on read. Terms
   can run far longer, up to a 60 day dispute window plus 30 day
   response and two 30 day ruling periods, and there is no keeper
@@ -273,6 +294,10 @@ Known collusion limit: the loss counted limit caps total vault loss per merchant
 Known fairness limit: depositors can dodge a pending loss. If A and B each deposit 100, a 100 payment reserves 80 from the vault and pays a 2 fee, then the buyer disputes, A can withdraw 101 while the dispute is pending because only reserved money is locked. If the buyer then wins, B is left with 21, when a fair split is 61 each. The same applies through the exit queue claim. A real fix, such as freezing withdrawals during disputes, needs a contract redeploy and lets buyers stall depositors, so it is not rushed before the deadline.
 
 Buyers trust the arbiter to be fair. Depositors trust the vault manager, and the approval delay gives them a chance to leave but does not remove that trust. Protection lasts only for the dispute window and under these rules. It is not a legal chargeback right. Real money use would need a security audit and legal advice.
+
+Known ruling race: a merchant can send a small voluntary refund just
+before a ruling. If the award then exceeds what is left, the ruling is
+refused and the arbiter must send a lower award before the deadline.
 
 ## Docs
 

@@ -28,7 +28,7 @@ is not Circle USDC.
 | Free bond withdrawal | Merchant withdraws free bond of 105 after stories settle | withdraw_free_bond [72d7546cf012...](https://stellar.expert/explorer/testnet/tx/72d7546cf012017079c3b6bed2ea524687ce754f13a8f80b1f2fbdb8e3cb8f75) | Proved on testnet |
 | CCTP payment in from another chain | Buyer USDC arrives through CctpForwarder into buyer account, then authorised payment settles | No transaction yet. Spike code and verified facts only | Roadmap |
 | CCTP send out to another chain | Free money burns on Stellar, attestation tracked, mint on destination, retry never burns twice | No transaction yet. State machine tests only | Roadmap |
-| Passkey checkout | Buyer pays through payment link with passkey smart account, relayer sponsors fees | No transaction yet. Web demo has a labelled passkey attempt with fallback | Roadmap |
+| Passkey checkout | Buyer pays through payment link with passkey smart account, relayer sponsors fees | No transaction yet. Not built in the web app | Roadmap |
 
 ## Full recorded transaction list, 42 transactions
 

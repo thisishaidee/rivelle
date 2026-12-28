@@ -10,11 +10,6 @@ Contest: Stellar Hacks Full Orbit. Deadline Dec 29, 2026 at 9pm Lagos time. Judg
 - Seven testnet accounts funded with Friendbot XLM. Public addresses in docs/testnet-accounts.md.
 - Toolchain: Rust stable 1.100.1, wasm32v1-none target, Stellar CLI 30.1.0, soroban-sdk 30.1.0.
 
-## In progress
-
-- Web demo visual check on a real phone screen.
-- Passkey checkout proof, CCTP payment in and send out proofs.
-
 ## Proof story to land on testnet
 
 Done on testnet Dec 22, 2026, full log in docs/proof-run.log:
@@ -48,10 +43,3 @@ Real Stellar testnet values from the Dec 22, 2026 proof run. Demo token TESTUSD 
 - Silent merchant win: 053ea6560184e3382fde73741392972a7333e37eda41d25e168a8b5b5d555077
 - Exit queue claim: 48da85b24e62b495ff2945b3e9a58578886b473844a2e89e8aac4f94bddbbaf4
 - All 42 recorded transactions verified SUCCESS with one command and no keys: cd scripts and node verify-proof.mjs.
-
-## Open decisions for Haidee
-
-- Contributor shaydez, GitHub devshaydez. Public repo: https://github.com/thisishaidee/rivelle. Push approved by Haidee on Dec 22, 2026.
-- Phone preview route once the web demo needs his eyes.
-- Public deploy and submission approvals, each separate.
-- Product name Rivelle locked by Haidee on Dec 22, 2026, collision risk noted.

@@ -23,9 +23,11 @@ risk after settlement. Here the cost is explicit, 2 percent fee, and
 the reserve is separate money, so settled sales are never clawed back
 from the merchant wallet by the contract.
 
-Bond is skin in the game. A merchant who never ships loses bond first
-on every won dispute, so fraud burns their own money before vault
-money. Honest merchants with low dispute rates recycle the same bond
+Bond is skin in the game, but it does not make fraud unprofitable. A
+merchant who never ships loses the 20 bond first on each won dispute
+but keeps the 98 payout, so on a 100 sale they still net about 78 from
+the vault until the approved limit is used up. Honest merchants
+with low dispute rates recycle the same bond
 across many sales: 2,000 free bond backs 10,000 of open sales at
 20 percent, in sequence far more as windows close.
 
@@ -47,7 +49,19 @@ Break even shape: fee 2 percent of volume against vault loss of
 won dispute volume stays under 2.5 percent of sales volume
 (2 divided by 80), before bond recovery already counted in the 80.
 Below that, depositors earn. Above that, manager must raise fee or
-bond, cut limit, or suspend. Approval delay lets depositors queue exit
+bond, cut limit, or suspend.
+
+Per 100 of sales volume at demo terms:
+
+| Won dispute volume | Fee income | Vault loss | Net to vault |
+|---|---|---|---|
+| 0 percent | 2.00 | 0.00 | +2.00 |
+| 1 percent | 2.00 | 0.80 | +1.20 |
+| 2 percent | 2.00 | 1.60 | +0.40 |
+| 2.5 percent | 2.00 | 2.00 | 0.00 |
+| 5 percent | 2.00 | 4.00 | -2.00 |
+| 10 percent | 2.00 | 8.00 | -6.00 |
+ Approval delay lets depositors queue exit
 before a new merchant or a limit raise takes effect, and queued money
 backs no new payments.
 
